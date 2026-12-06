@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04222D">
+<meta name="description" content="用手機前鏡頭偵測雙手的拳擊遊戲：大樓頂樓亮起來就出拳打爛它，一關一關把整條街拆光。">
+<title>拳擊大冒險｜出拳拆大樓，一關一關往前打</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* 主視覺：brand/tokens.css 的深色主題 */
+:root{
+  --surface:#04222D;--surface-raised:#073140;--surface-mist:#0B3E4E;
+  --ink:#E9F1F2;--ink-soft:#B9CDD2;--ink-muted:#9BBAC1;--mist:#7FB0BC;--line:#1D4C5A;
+  --accent:#F29A6B;--on-accent:#04222D;--sky:#5DB8E6;--success:#6CC79E;--danger:#F2867E;--focus-ring:#F29A6B;
+  --shadow-press:0 4px 0 #021820;--shadow-press-accent:0 4px 0 #A8562C;
+  --font-display:"Huninn","jf-openhuninn","Noto Sans TC",system-ui,sans-serif;
+  --font-sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;--space-8:32px;
+  --radius-sm:8px;--radius-md:14px;--radius-lg:22px;--radius-pill:999px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--surface);color:var(--ink);font-family:var(--font-sans);font-size:16px;line-height:1.65;min-height:100vh}
+h1,h2,h3,.display{font-family:var(--font-display);font-weight:400;margin:0}
+button{font:inherit;font-family:var(--font-display);font-size:18px;min-height:48px;border:0;border-radius:var(--radius-md);padding:0 var(--space-6);background:var(--accent);color:var(--on-accent);cursor:pointer;box-shadow:var(--shadow-press-accent);transition:transform .08s,box-shadow .08s}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #A8562C}
+button:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--focus-ring)}
+button.secondary{background:var(--surface-raised);color:var(--ink);border:2px solid var(--ink);box-shadow:var(--shadow-press)}
+button.secondary:active{box-shadow:0 2px 0 #021820}
+button.small{min-height:40px;font-size:15px;padding:0 var(--space-4)}
+button:disabled{background:var(--surface-mist);color:var(--ink-muted);border:0;box-shadow:none;cursor:not-allowed;transform:none}
+.wrap{width:min(560px,100%);margin:auto;padding:var(--space-3) var(--space-4) 60px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
+.brand{font-family:var(--font-display);font-size:28px;white-space:nowrap;display:flex;align-items:center;gap:var(--space-2)}
+.brand span{color:var(--accent)}
+.pills{display:flex;gap:6px}
+.pill{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-pill);padding:4px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.pill b{color:var(--accent)}
+.rank{margin-top:var(--space-3);background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-md);padding:10px 14px}
+.rank-row{display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:6px}
+.bar{height:10px;background:var(--surface-mist);border-radius:var(--radius-pill);overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--accent);border-radius:var(--radius-pill);transition:width .4s}
+.card{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-4);margin-top:var(--space-4)}
+.card h2{font-size:20px;line-height:28px;margin-bottom:var(--space-1)}
+.muted{color:var(--ink-muted);font-size:14px;line-height:1.6;margin:0}
+/* 關卡地圖 */
+.zone{margin-top:var(--space-6)}
+.zone-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)}
+.zone-head h2{font-size:22px}
+.zone-head span{font-size:14px;color:var(--ink-muted);white-space:nowrap}
+.zone-desc{font-size:14px;color:var(--ink-soft);margin:2px 0 var(--space-3)}
+.nodes{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--space-2);align-items:end;background:var(--surface-mist);border-radius:var(--radius-lg);padding:var(--space-4) var(--space-2) var(--space-3)}
+.node{display:flex;flex-direction:column;align-items:center;gap:4px}
+.node button{width:54px;height:54px;min-height:0;padding:0;border-radius:var(--radius-pill);font-size:22px;background:var(--surface-raised);color:var(--ink);border:2px solid var(--line);box-shadow:var(--shadow-press)}
+.node button.cleared{border-color:var(--mist)}
+.node button.current{background:var(--accent);color:var(--on-accent);border:0;box-shadow:var(--shadow-press-accent);animation:bob 1.6s ease-in-out infinite}
+.node button:disabled{background:var(--surface);color:var(--ink-muted);border:2px dashed var(--line);box-shadow:none}
+.node.boss button{width:64px;height:64px;font-size:15px}
+.node .stars{font-size:13px;letter-spacing:1px;color:var(--accent);min-height:20px}
+.node .stars.none{color:var(--ink-muted)}
+@keyframes bob{50%{transform:translateY(-4px)}}
+/* 底部面板 */
+.sheet{position:fixed;inset:0;z-index:30;background:#021820cc;display:none;align-items:flex-end;justify-content:center}
+.sheet.show{display:flex}
+.sheet-box{background:var(--surface-raised);width:min(560px,100%);border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;border-top:1px solid var(--line)}
+.sheet-box h2{font-size:24px;line-height:32px;margin-bottom:var(--space-2)}
+.facts{list-style:none;padding:0;margin:var(--space-3) 0;display:grid;gap:var(--space-2)}
+.facts li{background:var(--surface-mist);border-radius:var(--radius-md);padding:10px 14px;font-size:15px}
+.facts b{color:var(--ink)}
+.safety{display:flex;gap:10px;align-items:flex-start;background:var(--surface-mist);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-3);font-size:14px;line-height:1.55;margin:var(--space-3) 0}
+.safety input{width:22px;height:22px;flex:none;accent-color:var(--accent);margin:1px 0 0}
+.row{display:flex;gap:var(--space-3)}
+.row>*{flex:1}
+/* 遊戲畫面 */
+.game{position:fixed;inset:0;z-index:40;background:#010e13;display:none;color:#fff;overflow:hidden;touch-action:none}
+.game.show{display:block}
+.game{background:radial-gradient(ellipse at 50% 45%,#0B3E4E,#04222D 70%)}
+/* 鏡頭畫面不顯示（只拿來偵測），畫面上只有兩手的光點 */
+.game video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);pointer-events:none;transition:opacity .5s}
+.game.playing video{opacity:0}
+.dot{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;z-index:5;pointer-events:none;display:none;will-change:transform}
+.dot.on{display:block}
+.dot{background:var(--ink);border-radius:50%;box-shadow:0 0 0 4px #E9F1F255,0 0 26px 10px #5DB8E6bb}
+.g-top{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;align-items:center;gap:10px;z-index:6}
+.g-top button{min-height:38px;padding:0 12px;font-size:14px;background:#ffffff22;color:#fff;box-shadow:none}
+.g-prog{flex:1;height:8px;border-radius:99px;background:#ffffff33;overflow:hidden}
+.g-prog i{display:block;height:100%;width:0;background:var(--ink)}
+.g-score{font-family:var(--font-display);font-size:22px;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.g-combo{position:absolute;top:calc(56px + env(safe-area-inset-top));left:0;right:0;text-align:center;font-family:var(--font-display);font-size:20px;color:var(--accent);z-index:6;text-shadow:0 2px 6px #000a}
+.g-boss{position:absolute;top:calc(88px + env(safe-area-inset-top));left:14px;right:14px;z-index:6;font-size:13px;font-weight:700}
+.g-boss .bar{height:12px;background:#ffffff33;margin-top:4px}
+.g-boss .bar>i{background:var(--danger)}
+.g-center{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;padding:0 16px;z-index:5;pointer-events:none;text-shadow:0 3px 10px #000c}
+.big{font-family:var(--font-display);font-size:clamp(72px,24vw,130px);line-height:1}
+.msg{font-size:22px;font-weight:700;margin-top:8px}
+.g-bottom{position:absolute;left:0;right:0;bottom:0;padding:0 16px calc(18px + env(safe-area-inset-bottom));text-align:center;font-size:15px;font-weight:700;z-index:6;text-shadow:0 2px 6px #000c}
+.busy{position:absolute;inset:0;display:none;place-items:center;background:#04222Df0;font-size:22px;font-family:var(--font-display);z-index:9}
+/* 城市：大樓的頂樓亮起來就是靶 */
+.stage{position:absolute;inset:0;z-index:3;pointer-events:none}
+.stage.shake{animation:shake .25s}
+.stage.shake2{animation:shake2 .55s}
+@keyframes shake{25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-4px)}75%{transform:translate(-3px,2px)}}
+@keyframes shake2{10%{transform:translate(-12px,6px)}25%{transform:translate(10px,-8px)}40%{transform:translate(-9px,5px)}55%{transform:translate(7px,-4px)}70%{transform:translate(-4px,3px)}85%{transform:translate(2px,-2px)}}
+.far{position:absolute;left:0;right:0;bottom:0;height:34%;background:#062F3C;opacity:0;transition:opacity .5s;
+  clip-path:polygon(0 40%,8% 40%,8% 20%,16% 20%,16% 50%,24% 50%,24% 10%,30% 10%,30% 35%,40% 35%,40% 25%,48% 25%,48% 45%,56% 45%,56% 5%,62% 5%,62% 30%,72% 30%,72% 15%,80% 15%,80% 40%,90% 40%,90% 22%,100% 22%,100% 100%,0 100%)}
+.game.playing .far{opacity:1}
+.city,.layer,.fx{position:absolute;inset:0;pointer-events:none}
+.city{z-index:1}.layer{z-index:2}.fx{z-index:3}
+.tower{position:absolute;display:none;border:2px solid #2A6273;border-bottom:0;border-radius:8px 8px 0 0;transform-origin:50% 100%;transition:transform .3s,filter .3s;
+  background:repeating-linear-gradient(0deg,var(--tc) 0 14px,transparent 14px 28px),repeating-linear-gradient(90deg,var(--tc) 0 7px,#F2D58A4d 7px 17px,var(--tc) 17px 24px);background-color:var(--tc)}
+.tower.on{display:block}
+.tower::after{content:'';position:absolute;inset:0;opacity:0;transition:opacity .2s;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0 L40 16 L60 28 L38 46 L56 60 L44 78 L52 100' fill='none' stroke='%23010e13' stroke-width='4' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M60 28 L80 36 M38 46 L18 54 M56 60 L74 70' fill='none' stroke='%23010e13' stroke-width='3' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+.tower.d1{transform:rotate(-1.5deg)}
+.tower.d1::after{opacity:.6}
+.tower.d2{transform:rotate(2.5deg);filter:brightness(.75)}
+.tower.d2::after{opacity:1}
+.tower.rise{animation:rise .6s ease-out backwards}
+.tower.fall{animation:fall .85s ease-in forwards}
+@keyframes rise{from{transform:translateY(100%)}}
+@keyframes fall{20%{transform:rotate(-4deg)}100%{transform:translateY(105%) rotate(10deg);opacity:.5}}
+.tower.boss{border-color:#7A3B3B;opacity:.92}
+.tower .sign{position:absolute;top:10%;left:50%;transform:translateX(-50%);background:var(--danger);color:var(--on-accent);font-family:var(--font-display);font-size:15px;padding:2px 12px;border-radius:6px;white-space:nowrap}
+.target{position:absolute;border-radius:10px;box-shadow:0 0 0 3px #04222D,0 0 26px 8px #F29A6B99;
+  background:repeating-linear-gradient(0deg,var(--accent) 0 12%,transparent 12% 33%),repeating-linear-gradient(90deg,#FFE7C2 0 14%,var(--accent) 14% 33%)}
+.target .ring{position:absolute;inset:-10px;border:4px solid #fff;border-radius:14px;animation:shrink var(--life,2s) linear forwards}
+.layer.paused .ring{animation-play-state:paused}
+.target.hit{animation:smash .3s ease-out forwards}
+.target.miss{animation:fade .3s ease-out forwards}
+@keyframes shrink{from{transform:scale(1.6);opacity:.2}to{transform:scale(1);opacity:1}}
+@keyframes smash{to{transform:scale(1.4) rotate(12deg);opacity:0}}
+@keyframes fade{to{transform:scale(.6);opacity:0;filter:grayscale(1)}}
+.chip{position:absolute;border-radius:2px;animation:fly .75s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+.pow{position:absolute;font-family:var(--font-display);font-size:34px;color:#FFE7C2;white-space:nowrap;text-shadow:0 3px 0 #A8562C,0 0 14px #F29A6B;animation:powin .6s ease-out forwards}
+.pow.big{font-size:48px}
+@keyframes powin{0%{transform:translate(-50%,-50%) scale(.4);opacity:0}20%{transform:translate(-50%,-60%) scale(1.2);opacity:1}100%{transform:translate(-50%,-120%) scale(1);opacity:0}}
+.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{transform:scale(1.3)}100%{transform:scale(1)}}
+/* 結果 */
+.result-box{text-align:center}
+.result-stars{font-size:52px;letter-spacing:6px;color:var(--accent);line-height:1.2}
+.result-stars .off{color:var(--line)}
+.result-box .xp{font-family:var(--font-display);font-size:30px;color:var(--accent)}
+.result-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-2);margin:var(--space-4) 0}
+.result-grid div{background:var(--surface-mist);border-radius:var(--radius-md);padding:var(--space-2)}
+.result-grid b{display:block;font-family:var(--font-display);font-size:22px;font-weight:400}
+.result-grid small{color:var(--ink-muted);font-size:12px}
+.actions{display:grid;gap:var(--space-3);margin-top:var(--space-4)}
+details.card summary{font-family:var(--font-display);font-size:18px;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:var(--space-2)}
+td{padding:8px 4px;border-bottom:1px solid var(--line)}
+td.st{color:var(--accent);white-space:nowrap}
+.note{font-size:12px;color:var(--ink-muted);text-align:center;margin-top:var(--space-6);line-height:1.6}
+.debug{border:2px dashed var(--danger);border-radius:var(--radius-md);padding:var(--space-3);margin-top:var(--space-4);display:none}
+.debug.show{display:block}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1 class="brand">
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10V7a4 4 0 0 1 4-4h3a5 5 0 0 1 5 5v5a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5v-1" fill="var(--accent)" stroke="var(--ink)"/><path d="M7 10h6a2 2 0 0 1 0 4H8" stroke="var(--ink)"/><path d="M9 21h6" stroke="var(--ink)"/></svg>
+      拳擊<span>大冒險</span></h1>
+    <div class="pills"><span class="pill" id="starPill">★ 0 / 60</span><span class="pill" id="xpPill"><b>0</b> XP</span></div>
+  </header>
+  <div class="rank"><div class="rank-row"><span id="rankName">Lv.1 新手拳手</span><span id="rankText">0 / 100 XP</span></div><div class="bar"><i id="rankBar"></i></div></div>
+
+  <div id="map"></div>
+
+  <div class="card"><h2>怎麼玩</h2>
+    <p class="muted">一開始會顯示鏡頭畫面讓你對好位置，確認後畫面收起來，你身邊會冒出一排大樓，兩個光點代表你的雙手。大樓頂樓亮起橘光時，<b>用任何一隻手碰到就打爛它</b>；同一棟打 3 下就整棟倒塌。手要先離開，才能再打下一次。命中率 60% 拿 1 顆星就能解鎖下一關，80% 兩顆星、92% 三顆星。</p>
+  </div>
+  <div class="card"><h2>怎麼擺手機</h2>
+    <p class="muted">手機直立靠在桌上或牆邊，鏡頭大約在胸口高度。人退後約 2 公尺，讓頭到腰都在畫面裡，左右伸直手臂也不會出畫面。手機和你之間不要有東西，出拳碰不到才安全。</p>
+  </div>
+  <details class="card"><summary>最近紀錄</summary><table><tbody id="history"></tbody></table></details>
+  <details class="card"><summary>設定</summary>
+    <p class="muted" style="margin-bottom:12px">紀錄只存在這台裝置。清除後星星、XP 和解鎖進度都會歸零。</p>
+    <button class="secondary small" id="clearBtn">清除本機紀錄</button>
+  </details>
+  <div class="debug" id="debugBox"><b>測試模式</b>
+    <div class="row" style="margin-top:8px"><button class="small" id="debugStar">下一關直接 3 星</button></div>
+    <p class="muted" id="debugInfo" style="margin-top:8px">開始關卡後，在 console 設定 window.__boxAuto = 'hit'（自動快速出拳）或 'slow'（慢慢把手移過去）。</p>
+  </div>
+  <p class="note">紀錄只存在這台裝置的瀏覽器。鏡頭畫面只在手機上即時分析，不會上傳或錄影；MediaPipe 可能傳送使用與效能統計。<br>請在空曠處遊玩，不要對著人或易碎物出拳；身體不舒服請立刻停止。</p>
+</main>
+
+<!-- 關卡說明 -->
+<div class="sheet" id="prep"><div class="sheet-box">
+  <h2 id="prepTitle">第 1 關</h2>
+  <p class="muted" id="prepText"></p>
+  <ul class="facts" id="prepFacts"></ul>
+  <label class="safety"><input type="checkbox" id="safetyCheck"><span>我已確認周圍和前方有足夠空間、手機放在出拳碰不到的地方，會在能力範圍內練習；身體不舒服會立刻停止。</span></label>
+  <div class="row"><button class="secondary" id="prepCancel">先不要</button><button id="prepStart">開始</button></div>
+</div></div>
+
+<!-- 遊戲畫面 -->
+<div class="game" id="game">
+  <video id="video" playsinline muted></video>
+  <div class="stage" id="stage"><div class="far" aria-hidden="true"></div><div class="city" id="city"></div><div class="layer" id="layer"></div><div class="fx" id="fx"></div></div>
+  <div class="dot L" id="dotL" aria-hidden="true"></div><div class="dot R" id="dotR" aria-hidden="true"></div>
+  <div class="g-top"><button id="quitBtn">結束</button><div class="g-prog"><i id="progBar"></i></div><div class="g-score" id="score">0</div></div>
+  <div class="g-combo" id="combo"></div>
+  <div class="g-boss" id="bossBox" hidden><span id="bossName">BOSS</span><div class="bar"><i id="bossBar" style="width:100%"></i></div></div>
+  <div class="g-center"><div class="big" id="bigNum"></div><div class="msg" id="msg"></div></div>
+  <div class="g-bottom" id="hint"></div>
+  <div class="busy" id="busy">載入中…</div>
+</div>
+
+<!-- 結果 -->
+<div class="sheet" id="result"><div class="sheet-box result-box">
+  <div class="result-stars" id="resultStars"></div>
+  <h2 id="resultTitle">過關！</h2>
+  <div class="xp" id="resultXp"></div>
+  <div class="result-grid" id="resultGrid" hidden>
+    <div><b id="rHit">0%</b><small>命中率</small></div>
+    <div><b id="rCombo">0</b><small>最高連擊</small></div>
+    <div><b id="rScore">0</b><small>分數</small></div>
+  </div>
+  <p class="muted" id="resultText"></p>
+  <div class="actions">
+    <button id="resultNext" hidden>下一關</button>
+    <button class="secondary" id="resultRetry" hidden>再挑戰一次</button>
+    <button class="secondary" id="resultClose">回到地圖</button>
+  </div>
+</div></div>
+
+<script type="module">
+// ==LOGIC START==（純邏輯：不碰畫面，tests/logic.test.mjs 會把這段抽出來測）
+const LEVEL_COUNT = 20, ZONE_SIZE = 5;
+const ZONES = [
+  { name: '沙包館', boss: '沙包大王', desc: '大樓出現在身體兩側和斜上方，先抓到節奏。' },
+  { name: '海邊晨練', boss: '浪花拳手', desc: '加入頭頂兩側的高樓，兩棟會同時亮起。' },
+  { name: '鹿野高台', boss: '熱氣球拳王', desc: '加入腰部兩側的矮房，上下都要顧。' },
+  { name: '冠軍擂台', boss: '衛冕冠軍', desc: '最快的節奏，最多三棟同時亮起。' },
+];
+const STAR_RATE = [0.6, 0.8, 0.92];            // 1～3 顆星需要的命中率
+const XP = { clear: 5, perNewStar: 10, bossFirst: 50 };
+const RANKS = [{ xp: 0, name: '新手拳手' }, { xp: 100, name: '沙包學徒' }, { xp: 300, name: '快拳小將' }, { xp: 600, name: '連擊高手' }, { xp: 1000, name: '擂台霸主' }, { xp: 1600, name: '傳說拳王' }];
+// 判定門檻：手機實測後集中在這裡調整。長度單位都是「肩寬」，不受身材與距離影響
+const TH = {
+  VIS: 0.5,            // 鼻子與兩肩的可信度下限
+  WRIST_VIS: 0.3,      // 手肘、手腕的可信度下限
+  RADIUS: 0.4,         // 靶子半徑（肩寬）
+  MIN_S: 0.08,         // 肩寬至少是畫面短邊的幾成，太小代表站太遠
+  MARGIN: 0.02,        // 靶子距離畫面邊緣的最小留白（畫面寬的比例）
+};
+// 靶位：以兩肩中點為原點、肩寬為單位，x 往右、y 往下（畫面是鏡像，玩家的左手在畫面左邊）。hand 只是比較順手的那一側，任一手碰到都算
+const SLOTS = {
+  Lmid:  { hand: 'L', tier: 0, x: -1.85, y: 0 },
+  Ldiag: { hand: 'L', tier: 1, x: -1.53, y: -1.03 },
+  Lhigh: { hand: 'L', tier: 2, x: -0.7, y: -1.45 },
+  Llow:  { hand: 'L', tier: 3, x: -1.5, y: 0.95 },
+  Rmid:  { hand: 'R', tier: 0, x: 1.85, y: 0 },
+  Rdiag: { hand: 'R', tier: 1, x: 1.53, y: -1.03 },
+  Rhigh: { hand: 'R', tier: 2, x: 0.7, y: -1.45 },
+  Rlow:  { hand: 'R', tier: 3, x: 1.5, y: 0.95 },
+};
+
+function levelInfo(i) {
+  const zone = Math.floor(i / ZONE_SIZE), pos = i % ZONE_SIZE, boss = pos === ZONE_SIZE - 1;
+  const tiers = zone === 0 ? [0, 1] : zone === 1 ? [0, 1, 2] : [0, 1, 2, 3];
+  return {
+    index: i, zone, pos, boss, tiers,
+    slots: Object.keys(SLOTS).filter(k => tiers.includes(SLOTS[k].tier)),
+    interval: Math.round(Math.max(450, 1200 - 40 * i) * (boss ? 0.85 : 1)),   // 出靶間隔（毫秒）
+    life: Math.round(Math.max(900, 2000 - 60 * i) * (boss ? 0.9 : 1)),        // 靶子停留時間
+    targets: 30 + 2 * i + (boss ? 10 : 0),
+    maxOn: zone === 0 ? 1 : zone === 3 ? 3 : 2,
+  };
+}
+function starsFor(hits, total) { const r = total ? hits / total : 0; return r >= STAR_RATE[2] ? 3 : r >= STAR_RATE[1] ? 2 : r >= STAR_RATE[0] ? 1 : 0; }
+function freshState() { return { v: 1, xp: 0, stars: [], best: [], history: [], plays: 0 }; }
+// 可以玩的關卡數：拿到星星的關卡＋下一關
+function unlockedCount(st) { let n = 0; while (n < LEVEL_COUNT && (st.stars[n] || 0) > 0) n++; return Math.min(LEVEL_COUNT, n + 1); }
+function totalStars(st) { return st.stars.reduce((a, b) => a + (b || 0), 0); }
+function recordPlay(st, i, r, date) {
+  const info = levelInfo(i), stars = starsFor(r.hits, r.total), before = st.stars[i] || 0;
+  const newStars = Math.max(0, stars - before), firstClear = before === 0 && stars > 0;
+  let xp = stars > 0 ? XP.clear + XP.perNewStar * newStars : 0;
+  if (firstClear && info.boss) xp += XP.bossFirst;
+  st.stars[i] = Math.max(before, stars);
+  st.best[i] = Math.max(st.best[i] || 0, r.score);
+  st.xp += xp; st.plays++;
+  st.history.unshift({ date, level: i, stars, xp });
+  st.history = st.history.slice(0, 20);
+  return { stars, newStars, xp, firstClear };
+}
+function rankOf(xp) { let i = 0; RANKS.forEach((r, n) => { if (xp >= r.xp) i = n; }); return { index: i, rank: RANKS[i], next: RANKS[i + 1] || null }; }
+function pickSlot(info, occupied, last, rnd = Math.random) {
+  let c = info.slots.filter(k => !occupied.has(k) && k !== last);
+  if (!c.length) c = info.slots.filter(k => !occupied.has(k));
+  return c.length ? c[Math.floor(rnd() * c.length) % c.length] : null;
+}
+function scoreFor(combo) { return Math.round(100 * (1 + Math.min(4, Math.floor(combo / 5)) * 0.5)); }
+
+// ── 姿勢 ──
+// 影片座標 → 螢幕像素（影片鏡像顯示、object-fit: cover 裁切）
+function viewMap(view) {
+  const s = Math.max(view.W / view.vw, view.H / view.vh), dw = view.vw * s, dh = view.vh * s, ox = (view.W - dw) / 2, oy = (view.H - dh) / 2;
+  return p => ({ x: ox + (1 - p.x) * dw, y: oy + p.y * dh });
+}
+function seen(p, min) { return !!p && (p.visibility ?? 1) >= min; }
+function upperBody(lm) { return [0, 11, 12].every(i => seen(lm[i], TH.VIS) && lm[i].x > 0.01 && lm[i].x < 0.99 && lm[i].y > 0.01 && lm[i].y < 0.99); }
+function bodyFrame(lm, map) { const l = map(lm[11]), r = map(lm[12]); return { cx: (l.x + r.x) / 2, cy: (l.y + r.y) / 2, S: Math.max(1, Math.hypot(l.x - r.x, l.y - r.y)) }; }
+function slotPoint(key, f) { const s = SLOTS[key]; return { x: f.cx + s.x * f.S, y: f.cy + s.y * f.S }; }
+// 'nobody' 沒看到上半身、'far' 太遠、'near' 太近或太偏（靶子會跑出畫面）、'ok'
+function frameCheck(lm, map, view, slots) {
+  if (!upperBody(lm)) return 'nobody';
+  const f = bodyFrame(lm, map);
+  if (f.S < TH.MIN_S * Math.min(view.W, view.H)) return 'far';
+  const r = TH.RADIUS * f.S, m = TH.MARGIN * view.W;
+  for (const k of slots) { const p = slotPoint(k, f); if (p.x - r < m || p.x + r > view.W - m || p.y - r < m || p.y + r > view.H - m) return 'near'; }
+  return 'ok';
+}
+// 兩隻手的拳頭位置（手腕往前延伸一點）
+function makeHands() {
+  const IDX = { L: [13, 15], R: [14, 16] };
+  return {
+    update(lm, map) {
+      const out = {};
+      for (const h of ['L', 'R']) {
+        const [ei, wi] = IDX[h];
+        if (!seen(lm[ei], TH.WRIST_VIS) || !seen(lm[wi], TH.WRIST_VIS)) { out[h] = { ok: false }; continue; }
+        const e = map(lm[ei]), w = map(lm[wi]);
+        out[h] = { ok: true, x: w.x + (w.x - e.x) * 0.25, y: w.y + (w.y - e.y) * 0.25 };
+      }
+      return out;
+    },
+  };
+}
+function newTarget(key, f, hands, born, id = 0) {
+  const p = slotPoint(key, f), t = { id, slot: key, x: p.x, y: p.y, r: TH.RADIUS * f.S, born, st: { L: { armed: true }, R: { armed: true } } };
+  // 生成時手已經在靶上：要先離開再碰進來才算
+  for (const h of ['L', 'R']) { const s = hands?.[h]; if (s?.ok && Math.hypot(s.x - t.x, s.y - t.y) <= t.r) t.st[h].armed = false; }
+  return t;
+}
+// 任一手從靶外碰進來就回傳 'hit'；停在靶上不會重複算
+function judge(t, hands) {
+  for (const h of ['L', 'R']) {
+    const s = hands[h], st = t.st[h];
+    if (!s || !s.ok) continue;
+    if (Math.hypot(s.x - t.x, s.y - t.y) > t.r) { st.armed = true; continue; }
+    if (st.armed) { st.armed = false; return 'hit'; }
+  }
+  return null;
+}
+// ==LOGIC END==
+
+// ── 畫面與流程 ──
+const MODEL = {
+  MODEL_URL: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  WASM_URL: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm',
+  LIB_URL: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs',
+};
+const STORE = 'boxAdventure.v1';
+const TOWER_HP = 3;   // 同一棟大樓打幾下會倒
+const DEBUG = new URLSearchParams(location.search).has('debug');
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const levelName = i => { const z = ZONES[Math.floor(i / ZONE_SIZE)]; return i % ZONE_SIZE === ZONE_SIZE - 1 ? `第 ${i + 1} 關 Boss：${z.boss}` : `第 ${i + 1} 關`; };
+const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+let st = freshState();
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE); if (!raw) return;
+    const x = JSON.parse(raw); if (!x || typeof x !== 'object') return;
+    const nums = a => Array.isArray(a) ? a.slice(0, LEVEL_COUNT).map(n => Math.max(0, Math.floor(Number(n) || 0))) : [];
+    st = { ...freshState(), xp: Math.max(0, Number(x.xp) || 0), plays: Number(x.plays) || 0, stars: nums(x.stars).map(n => Math.min(3, n)), best: nums(x.best),
+      history: Array.isArray(x.history) ? x.history.filter(h => h && typeof h === 'object').slice(0, 20) : [] };
+  } catch (e) { console.warn('讀取紀錄失敗', e); }
+}
+function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) { console.warn('儲存失敗', e); } }
+
+// 音效
+let audio = null;
+function beep(freq = 660, dur = 0.12, type = 'sine') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.0001, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18, audio.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur + 0.02);
+  } catch (e) { /* 部分瀏覽器不允許，略過 */ }
+}
+// 打爛大樓的聲音：白噪音（碎裂）＋低音（撞擊）
+let noiseBuf = null;
+function crunch(big = false) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    if (!noiseBuf) { noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t0 = audio.currentTime, dur = big ? 0.8 : 0.18;
+    const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+    src.buffer = noiseBuf; f.type = 'lowpass';
+    f.frequency.setValueAtTime(big ? 900 : 2600, t0); f.frequency.exponentialRampToValueAtTime(big ? 100 : 400, t0 + dur);
+    g.gain.setValueAtTime(big ? 0.5 : 0.32, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(f).connect(g).connect(audio.destination); src.start(t0); src.stop(t0 + dur + 0.05);
+    const o = audio.createOscillator(), og = audio.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(big ? 120 : 190, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + dur * 0.8);
+    og.gain.setValueAtTime(big ? 0.6 : 0.4, t0); og.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(og).connect(audio.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+  } catch (e) { /* 部分瀏覽器不允許，略過 */ }
+}
+const cheer = () => [0, 1, 2].forEach(i => setTimeout(() => beep(660 + i * 200, 0.16), i * 120));
+
+// ── 主畫面 ──
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function render() {
+  const r = rankOf(st.xp);
+  $('#starPill').textContent = `★ ${totalStars(st)} / ${LEVEL_COUNT * 3}`;
+  $('#xpPill').replaceChildren(el('b', '', String(st.xp)), document.createTextNode(' XP'));
+  $('#rankName').textContent = `Lv.${r.index + 1} ${r.rank.name}`;
+  $('#rankText').textContent = r.next ? `${st.xp - r.rank.xp} / ${r.next.xp - r.rank.xp} XP` : `${st.xp} XP`;
+  $('#rankBar').style.width = (r.next ? Math.min(100, (st.xp - r.rank.xp) / (r.next.xp - r.rank.xp) * 100) : 100) + '%';
+  renderMap();
+  const rows = st.history.slice(0, 10).map(h => {
+    const tr = el('tr'); tr.append(el('td', '', String(h.date ?? '')), el('td', '', Number.isInteger(h.level) ? levelName(h.level) : ''), el('td', 'st', starText(Math.min(3, Math.max(0, Number(h.stars) || 0)))), el('td', '', `+${Number(h.xp) || 0} XP`));
+    return tr;
+  });
+  if (!rows.length) { const tr = el('tr'); tr.append(el('td', '', '還沒有紀錄，打第一關吧！')); rows.push(tr); }
+  $('#history').replaceChildren(...rows);
+  if (DEBUG) $('#debugBox').classList.add('show');
+}
+function renderMap() {
+  const open = unlockedCount(st), frag = document.createDocumentFragment();
+  ZONES.forEach((z, zi) => {
+    const sec = el('section', 'zone'), head = el('div', 'zone-head');
+    let zs = 0; for (let p = 0; p < ZONE_SIZE; p++) zs += st.stars[zi * ZONE_SIZE + p] || 0;
+    head.append(el('h2', '', `第 ${zi + 1} 區・${z.name}`), el('span', '', `★ ${zs} / ${ZONE_SIZE * 3}`));
+    const nodes = el('div', 'nodes');
+    for (let p = 0; p < ZONE_SIZE; p++) {
+      const i = zi * ZONE_SIZE + p, info = levelInfo(i), s = st.stars[i] || 0;
+      const node = el('div', 'node' + (info.boss ? ' boss' : '')), b = el('button', '', info.boss ? 'BOSS' : String(i + 1));
+      b.disabled = i >= open;
+      if (!b.disabled) b.classList.add(s ? 'cleared' : 'current');
+      b.setAttribute('aria-label', `${levelName(i)}${b.disabled ? '（未解鎖）' : `，${s} 顆星`}`);
+      b.onclick = () => openPrep(i);
+      node.append(b, el('div', 'stars' + (s ? '' : ' none'), b.disabled ? '' : starText(s)));
+      nodes.append(node);
+    }
+    sec.append(head, el('p', 'zone-desc', z.desc), nodes);
+    frag.append(sec);
+  });
+  $('#map').replaceChildren(frag);
+}
+$('#clearBtn').onclick = () => { if (!confirm('確定清除這台裝置上的所有紀錄嗎？此操作無法復原。')) return; localStorage.removeItem(STORE); st = freshState(); render(); };
+
+// ── 關卡說明 ──
+let prepLevel = 0;
+function openPrep(i) {
+  prepLevel = i;
+  const info = levelInfo(i), z = ZONES[info.zone];
+  $('#prepTitle').textContent = levelName(i);
+  $('#prepText').textContent = info.boss ? `${z.boss}躲在後面的大樓裡，頂樓亮得更快、更多。把它的血條打到底，整棟大樓就會倒。` : z.desc;
+  const li = html => { const e = el('li'); e.append(...html); return e; };
+  $('#prepFacts').replaceChildren(
+    li([document.createTextNode(`頂樓亮起來時，用任何一隻手碰到就打爛它；同一棟打 ${TOWER_HP} 下會倒塌`)]),
+    li([el('b', '', `共亮 ${info.targets} 次`), document.createTextNode(`，同時最多 ${info.maxOn} 棟，每次亮約 ${(info.life / 1000).toFixed(1)} 秒`)]),
+    li([document.createTextNode('命中 60% ★、80% ★★、92% ★★★'), (st.stars[i] ? el('span', '', `（目前最佳 ${starText(st.stars[i])}）`) : document.createTextNode(''))]),
+  );
+  $('#prep').classList.add('show');
+}
+$('#prepCancel').onclick = () => $('#prep').classList.remove('show');
+$('#prepStart').onclick = () => {
+  if (!$('#safetyCheck').checked) { const p = $('#safetyCheck').parentElement; p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); return; }
+  $('#prep').classList.remove('show');
+  startLevel(prepLevel);
+};
+
+// ── 姿勢模型 ──
+let detectorPromise = null;
+function getDetector() {
+  if (detectorPromise) return detectorPromise;
+  const create = async delegate => {
+    const mod = await import(MODEL.LIB_URL);
+    const files = await mod.FilesetResolver.forVisionTasks(MODEL.WASM_URL);
+    return mod.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL.MODEL_URL, delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+  };
+  detectorPromise = create('GPU').catch(e => { console.warn('GPU 模型載入失敗，改用 CPU', e); return create('CPU'); }).catch(e => { detectorPromise = null; throw e; });
+  return detectorPromise;
+}
+
+// ── 遊戲流程 ──
+const timers = [];
+function later(fn, ms) { const id = setTimeout(() => { if (G.active) fn(); }, ms); timers.push(id); return id; }
+const G = { active: false };
+function setBusy(on, text = '載入中…') { $('#busy').style.display = on ? 'grid' : 'none'; $('#busy').textContent = text; }
+function setBig(t, pop = false) { const b = $('#bigNum'); b.textContent = t; if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
+function setMsg(t) { $('#msg').textContent = t; }
+function getView() { const g = $('#game'), v = $('#video'); return { W: g.clientWidth || innerWidth, H: g.clientHeight || innerHeight, vw: DEBUG ? 720 : v.videoWidth || 720, vh: DEBUG ? 1280 : v.videoHeight || 1280 }; }
+
+async function startLevel(i) {
+  const info = levelInfo(i);
+  Object.assign(G, { active: true, info, phase: 'frame', bodySince: 0, lostSince: 0, clock: 0, lastNow: 0, spawned: 0, hits: 0, wrong: 0, combo: 0, maxCombo: 0, score: 0,
+    targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, towers: {}, bossT: null, razed: 0, collapsing: new Set() });
+  $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren(); $('#layer').classList.remove('paused');
+  $('#game').classList.remove('playing'); $('#game').classList.add('show');
+  $('#bossBox').hidden = !info.boss; $('#bossName').textContent = info.boss ? `BOSS・${ZONES[info.zone].boss}` : ''; $('#bossBar').style.width = '100%';
+  $('#progBar').style.width = '0%'; $('#score').textContent = '0'; $('#combo').textContent = '';
+  $('#hint').textContent = levelName(i);
+  setBig(''); setMsg('');
+  beep(520, 0.05);
+  try {
+    if (!DEBUG) {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('NO_CAMERA');
+      setBusy(true, '開啟鏡頭…');
+      G.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+      const v = $('#video'); v.srcObject = G.stream; await v.play();
+      setBusy(true, '載入姿勢模型…');
+      G.detector = await getDetector();
+    }
+    setBusy(false);
+    if (!G.active) return;
+    setMsg('請退後，讓頭到腰都入鏡');
+    loop();
+  } catch (e) {
+    console.error('啟動失敗', e);
+    setBusy(false);
+    const msg = e.name === 'NotAllowedError' ? '鏡頭權限沒有開啟，請在瀏覽器設定允許使用相機後再試一次。' : e.message === 'NO_CAMERA' ? '這個瀏覽器不能使用鏡頭，請用手機的 Safari 或 Chrome 打開。' : '無法啟動，請確認網路正常後再試一次。';
+    stopGame();
+    showResult({ title: '沒辦法開始', text: msg });
+  }
+}
+function stopGame() {
+  G.active = false; G.phase = 'idle';
+  clearTimeout(G.loopId); cancelAnimationFrame(G.loopId);
+  timers.splice(0).forEach(clearTimeout);
+  if (G.stream) { G.stream.getTracks().forEach(t => t.stop()); G.stream = null; }
+  const v = $('#video'); v.pause(); v.srcObject = null;
+  $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren();
+  $$('.dot').forEach(d => d.classList.remove('on'));
+  $('#game').classList.remove('show');
+}
+$('#quitBtn').onclick = () => { if (confirm('要結束這一關嗎？這次的成績不會保存。')) stopGame(); };
+
+function loop() {
+  if (!G.active) return;
+  const now = performance.now(), lm = readPose(now);
+  if (lm) step(lm, now);
+  G.lastNow = now;
+  if (DEBUG) G.loopId = setTimeout(loop, 33);
+  else { const v = $('#video'); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => loop()); else G.loopId = requestAnimationFrame(loop); }
+}
+let lastVideoTime = -1;
+function readPose(now) {
+  let raw = null;
+  if (DEBUG) raw = debugPose(now);
+  else {
+    const v = $('#video');
+    if (v.readyState < 2 || v.currentTime === lastVideoTime) return null;
+    lastVideoTime = v.currentTime;
+    try { raw = G.detector.detectForVideo(v, now).landmarks?.[0] || null; } catch (e) { console.error('偵測錯誤', e); return null; }
+  }
+  if (!raw) { G.smooth = null; return []; }
+  // 輕微平滑：出拳很快，平滑太重會吃掉速度
+  if (!G.smooth || DEBUG) G.smooth = raw.map(p => ({ ...p }));
+  else G.smooth = raw.map((p, i) => { const s = G.smooth[i], a = 0.75; return { x: s.x + (p.x - s.x) * a, y: s.y + (p.y - s.y) * a, visibility: p.visibility }; });
+  return G.smooth;
+}
+
+const FRAME_MSG = { nobody: '請退後，讓頭到腰都入鏡', far: '再靠近一點', near: '再退後一點、站到畫面中間，讓伸直的手也在畫面裡' };
+function step(lm, now) {
+  const view = getView(), map = viewMap(view);
+  const body = lm.length > 0 && upperBody(lm);
+  const fNow = body ? bodyFrame(lm, map) : null;
+  const hands = body ? G.hands.update(lm, map) : { L: { ok: false }, R: { ok: false } };
+  for (const h of ['L', 'R']) {
+    const d = $(`#dot${h}`), s = hands[h];
+    d.classList.toggle('on', !!s.ok);
+    if (s.ok) d.style.transform = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px)`;
+  }
+  if (G.phase === 'frame') {
+    const c = lm.length ? frameCheck(lm, map, view, G.info.slots) : 'nobody';
+    if (c !== 'ok') { G.bodySince = 0; setMsg(FRAME_MSG[c]); return; }
+    if (!G.bodySince) G.bodySince = now;
+    setMsg('很好，保持這個距離…');
+    if (now - G.bodySince > 800) startCountdown();
+    return;
+  }
+  if (body) { G.f = G.f ? { cx: G.f.cx + (fNow.cx - G.f.cx) * 0.2, cy: G.f.cy + (fNow.cy - G.f.cy) * 0.2, S: G.f.S + (fNow.S - G.f.S) * 0.2 } : fNow; layoutCity(view.H); }
+  if (G.phase !== 'play') return;
+  if (!body) {
+    if (!G.lostSince) G.lostSince = now;
+    if (now - G.lostSince > 500) { setMsg('請回到畫面中'); $('#layer').classList.add('paused'); }
+    return;   // 看不到人時遊戲時間暫停
+  }
+  if (G.lostSince) { G.lostSince = 0; $('#layer').classList.remove('paused'); setMsg(''); }
+  G.clock += Math.min(100, now - (G.lastNow || now));
+  for (const t of [...G.targets]) {
+    const res = judge(t, hands);
+    if (res === 'hit') onHit(t);
+    else if (G.clock - t.born > G.info.life) onMiss(t);
+  }
+  const I = G.info;
+  if (G.spawned < I.targets && G.targets.length < I.maxOn && G.clock >= G.nextSpawn) spawn(hands);
+  if (G.msgUntil && now > G.msgUntil) { G.msgUntil = 0; setMsg(''); }
+  if (G.spawned >= I.targets && !G.targets.length) {
+    G.phase = 'done';
+    if (I.boss && G.bossT && G.hits >= Math.ceil(I.targets * STAR_RATE[0])) {
+      // 打倒 Boss：後面的大樓整棟倒下
+      G.bossT.className = 'tower boss on fall'; shake(true); crunch(true); setTimeout(() => crunch(true), 300);
+      debris(G.f.cx, view.H - 40, 30, true); pow(G.f.cx, G.f.cy - 1.6 * G.f.S, '轟隆隆！', true); setMsg(`${ZONES[I.zone].boss}倒了！`);
+      later(finishLevel, 1600);
+    } else later(finishLevel, 500);
+  }
+}
+function flash(t, now) { setMsg(t); G.msgUntil = now + 700; }
+
+function startCountdown() {
+  G.phase = 'countdown';
+  $('#game').classList.add('playing');   // 位置確認好了：收起鏡頭畫面，換成城市
+  buildCity();
+  let n = 3; setBig(String(n), true); setMsg('準備，雙手舉在臉前！'); beep(520);
+  const tick = () => {
+    n--;
+    if (n > 0) { setBig(String(n), true); beep(520); later(tick, 1000); }
+    else { setBig(''); setMsg('開始！'); beep(950); G.msgUntil = performance.now() + 800; G.phase = 'play'; G.lastNow = 0; $('#hint').textContent = '已拆 0 棟'; }
+  };
+  later(tick, 1000);
+}
+
+function spawn(hands) {
+  const occupied = new Set([...G.targets.map(t => t.slot), ...G.collapsing]);
+  const key = pickSlot(G.info, occupied, G.lastSlot); if (!key) return;
+  const t = newTarget(key, G.f, hands, G.clock, G.nextId++);
+  G.lastSlot = key; G.spawned++; G.nextSpawn = G.clock + G.info.interval;
+  const d = el('div', 'target'); const size = Math.round(t.r * 2);
+  Object.assign(d.style, { left: `${t.x - t.r}px`, top: `${t.y - t.r}px`, width: `${size}px`, height: `${size}px` });
+  const ring = el('i', 'ring'); ring.style.setProperty('--life', `${G.info.life}ms`); d.append(ring);
+  $('#layer').append(d); t.el = d;
+  G.targets.push(t);
+  $('#progBar').style.width = `${G.spawned / G.info.targets * 100}%`;
+}
+function removeTarget(t, cls) {
+  G.targets = G.targets.filter(x => x !== t);
+  t.el.classList.add(cls); setTimeout(() => t.el.remove(), 320);
+  G.nextSpawn = Math.max(G.nextSpawn, G.clock + 300);
+}
+function onHit(t) {
+  removeTarget(t, 'hit');
+  G.hits++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  G.score += scoreFor(G.combo);
+  $('#score').textContent = String(G.score);
+  $('#combo').textContent = G.combo >= 3 ? `連擊 ${G.combo}${G.combo >= 5 ? `　×${(1 + Math.min(4, Math.floor(G.combo / 5)) * 0.5).toFixed(1)}` : ''}` : '';
+  if (G.combo % 5 === 0) beep(990, 0.09, 'triangle');
+  smash(t);
+  if (G.info.boss) { const need = Math.ceil(G.info.targets * STAR_RATE[0]); $('#bossBar').style.width = `${Math.max(0, (need - G.hits) / need * 100)}%`; }
+}
+// ── 城市 ──
+const TOWER_Z = { 2: 1, 1: 2, 0: 3, 3: 4 };   // 越高的大樓越後面，矮房在最前面
+const TOWER_COLORS = ['#0B3E4E', '#073140', '#0E4757', '#123F4C'];
+function makeTower(k, n) {
+  const d = el('div', 'tower rise'); d.style.setProperty('--tc', TOWER_COLORS[n % TOWER_COLORS.length]); d.style.zIndex = TOWER_Z[SLOTS[k].tier];
+  return d;
+}
+function buildCity() {
+  const city = $('#city'); city.replaceChildren(); G.towers = {}; G.bossT = null;
+  if (G.info.boss) { const b = el('div', 'tower boss rise'); b.style.setProperty('--tc', '#06303D'); b.style.zIndex = 0; b.append(el('span', 'sign', ZONES[G.info.zone].boss)); city.append(b); G.bossT = b; }
+  G.info.slots.forEach((k, n) => { const d = makeTower(k, n); d.style.animationDelay = `${n * 90}ms`; city.append(d); G.towers[k] = { el: d, hp: TOWER_HP, n }; });
+}
+// 每一幀讓大樓與亮起的頂樓跟著身體位置
+function layoutCity(H) {
+  const f = G.f; if (!f) return;
+  const r = TH.RADIUS * f.S;
+  for (const [k, tw] of Object.entries(G.towers)) {
+    const p = slotPoint(k, f), w = r * 2.3, top = p.y - r * 1.15;
+    Object.assign(tw.el.style, { left: `${p.x - w / 2}px`, top: `${top}px`, width: `${w}px`, height: `${H - top + 8}px` });
+    tw.el.classList.add('on');
+  }
+  if (G.bossT) { const w = 2.6 * f.S, top = f.cy - 2.4 * f.S; Object.assign(G.bossT.style, { left: `${f.cx - w / 2}px`, top: `${top}px`, width: `${w}px`, height: `${H - top + 8}px` }); G.bossT.classList.add('on'); }
+  for (const t of G.targets) { const p = slotPoint(t.slot, f); t.x = p.x; t.y = p.y; t.el.style.left = `${t.x - t.r}px`; t.el.style.top = `${t.y - t.r}px`; }
+}
+function shake(big) { const s = $('#stage'); s.classList.remove('shake', 'shake2'); void s.offsetWidth; s.classList.add(big ? 'shake2' : 'shake'); }
+function debris(x, y, n, big) {
+  const colors = big ? ['#7FB0BC', '#B9CDD2', '#1D4C5A', '#9BBAC1', '#0B3E4E'] : ['#F29A6B', '#FFE7C2', '#0B3E4E', '#E9F1F2'];
+  const fx = $('#fx');
+  for (let i = 0; i < n; i++) {
+    const c = el('i', 'chip'), size = (big ? 8 : 5) + Math.random() * (big ? 16 : 10), a = Math.random() * Math.PI * 2, dist = (big ? 80 : 50) + Math.random() * (big ? 180 : 110);
+    Object.assign(c.style, { left: `${x - size / 2}px`, top: `${y - size / 2}px`, width: `${size}px`, height: `${size * (0.6 + Math.random() * 0.8)}px`, background: colors[i % colors.length] });
+    c.style.setProperty('--dx', `${Math.cos(a) * dist}px`); c.style.setProperty('--dy', `${Math.sin(a) * dist - (big ? 60 : 0) + 70}px`); c.style.setProperty('--r', `${Math.round(Math.random() * 720 - 360)}deg`);
+    fx.append(c); setTimeout(() => c.remove(), 800);
+  }
+}
+function pow(x, y, text, big = false) {
+  const words = ['碰！', '砰！', '轟！', '喀啦！'];
+  const p = el('span', 'pow' + (big ? ' big' : ''), text || words[Math.floor(Math.random() * words.length)]);
+  p.style.left = `${x}px`; p.style.top = `${y}px`; $('#fx').append(p); setTimeout(() => p.remove(), 650);
+}
+function smash(t) {
+  debris(t.x, t.y, 12, false); pow(t.x, t.y - t.r);
+  if (G.bossT) { const need = Math.ceil(G.info.targets * STAR_RATE[0]), lv = G.hits >= need * 0.66 ? 2 : G.hits >= need * 0.33 ? 1 : 0; G.bossT.className = `tower boss on${lv ? ' d' + lv : ''}`; }
+  const tw = G.towers[t.slot]; if (!tw) { shake(false); crunch(false); return; }
+  tw.hp--;
+  if (tw.hp > 0) { tw.el.className = `tower on d${TOWER_HP - tw.hp}`; shake(false); crunch(false); return; }
+  // 整棟倒塌，一會兒後蓋一棟新的
+  const k = t.slot, H = getView().H;
+  G.collapsing.add(k); G.razed++;
+  tw.el.className = 'tower on fall'; shake(true); crunch(true);
+  debris(t.x, H - 30, 22, true); pow(t.x, t.y - t.r * 1.6, '轟隆！', true);
+  $('#hint').textContent = `已拆 ${G.razed} 棟`;
+  later(() => {
+    tw.el.remove();
+    const d = makeTower(k, tw.n + 1); $('#city').append(d); G.towers[k] = { el: d, hp: TOWER_HP, n: tw.n + 1 };
+    layoutCity(getView().H); G.collapsing.delete(k);
+  }, 900);
+}
+function onMiss(t) {
+  removeTarget(t, 'miss');
+  if (G.combo >= 5) flash('連擊中斷', performance.now());
+  G.combo = 0; $('#combo').textContent = '';
+}
+function finishLevel() {
+  const i = G.info.index, r = { hits: G.hits, total: G.info.targets, score: G.score, maxCombo: G.maxCombo };
+  stopGame();
+  const res = recordPlay(st, i, r, today());
+  save(); render();
+  if (res.stars) cheer(); else beep(220, 0.3);
+  showResult({ level: i, stars: res.stars, r, xp: res.xp,
+    title: res.stars ? (G.info.boss && res.firstClear ? `打倒${ZONES[G.info.zone].boss}！` : '過關！') : '差一點！',
+    text: `這關拆掉 ${G.razed} 棟大樓。` + (res.stars ? (res.newStars ? `比之前多拿了 ${res.newStars} 顆星。` : '星星數跟之前一樣，分數和 XP 照樣累積。') + (G.info.boss && res.firstClear && i + 1 < LEVEL_COUNT ? `解鎖第 ${G.info.zone + 2} 區！` : '')
+      : `命中率要 60% 才能拿到第一顆星。這次差 ${Math.ceil(r.total * STAR_RATE[0]) - r.hits} 個，再來一次！`) });
+}
+
+// ── 結果 ──
+let resultLevel = null;
+function showResult({ level = null, stars = null, r = null, xp = 0, title, text }) {
+  resultLevel = level;
+  const s = $('#resultStars'); s.replaceChildren();
+  if (stars !== null) for (let n = 0; n < 3; n++) s.append(el('span', n < stars ? '' : 'off', '★'));
+  $('#resultTitle').textContent = title;
+  $('#resultXp').textContent = xp ? `+${xp} XP` : ''; $('#resultXp').hidden = !xp;
+  $('#resultGrid').hidden = !r;
+  if (r) { $('#rHit').textContent = `${Math.round(r.hits / r.total * 100)}%`; $('#rCombo').textContent = String(r.maxCombo); $('#rScore').textContent = String(r.score); }
+  $('#resultText').textContent = text || '';
+  $('#resultRetry').hidden = level === null;
+  $('#resultNext').hidden = level === null || !stars || level + 1 >= LEVEL_COUNT;
+  $('#result').classList.add('show');
+}
+$('#resultClose').onclick = () => $('#result').classList.remove('show');
+$('#resultRetry').onclick = () => { $('#result').classList.remove('show'); startLevel(resultLevel); };
+$('#resultNext').onclick = () => { $('#result').classList.remove('show'); openPrep(resultLevel + 1); };
+
+// 離開頁面時關鏡頭
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.active && !DEBUG) { stopGame(); showResult({ title: '已暫停', text: '離開畫面時會自動關閉鏡頭，這一關要重新開始。' }); } });
+
+// ── 測試模式：不開鏡頭，用合成姿勢自動出拳 ──
+function debugPose(now) {
+  const mode = window.__boxAuto;
+  if (!mode) return window.__boxPose || null;
+  const view = getView(), S = Math.min(view.W, view.H) * 0.17, cx = view.W / 2, cy = view.H * 0.45;
+  const pts = { 0: { x: cx, y: cy - 0.75 * S }, 11: { x: cx - S / 2, y: cy }, 12: { x: cx + S / 2, y: cy } };
+  const guard = h => { const sx = h === 'L' ? -1 : 1, s = pts[h === 'L' ? 11 : 12]; return [{ x: s.x - sx * 0.05 * S, y: s.y + 0.7 * S }, { x: s.x - sx * 0.3 * S, y: s.y - 0.1 * S }]; };
+  let arms = { L: guard('L'), R: guard('R') };
+  const t = G.targets?.[0];
+  if (t && G.phase === 'play' && now >= G.autoGuardUntil) {
+    if (t.id !== G.autoTarget) { G.autoTarget = t.id; G.autoStart = now; }
+    const h = SLOTS[t.slot].hand, s = pts[h === 'L' ? 11 : 12];
+    const d = Math.hypot(t.x - s.x, t.y - s.y), ux = (t.x - s.x) / d, uy = (t.y - s.y) / d;
+    const reach = mode === 'slow' ? Math.min(1, (now - G.autoStart) / 2000) : 1;
+    // 從防守姿勢（拳頭在下巴旁）平順移到伸直
+    const [ge, gw] = guard(h), fe = { x: s.x + ux * 0.75 * S, y: s.y + uy * 0.75 * S }, fw = { x: fe.x + ux * 0.7 * S, y: fe.y + uy * 0.7 * S };
+    const mix = (a, b) => ({ x: a.x + (b.x - a.x) * reach, y: a.y + (b.y - a.y) * reach });
+    arms[h] = [mix(ge, fe), mix(gw, fw)];
+  } else if (G.autoTarget && !G.targets?.some(x => x.id === G.autoTarget)) { G.autoTarget = 0; G.autoStart = 0; G.autoGuardUntil = now + 250; }
+  pts[13] = arms.L[0]; pts[15] = arms.L[1]; pts[14] = arms.R[0]; pts[16] = arms.R[1];
+  // 螢幕像素 → 影片座標（反鏡像、反裁切）
+  const s = Math.max(view.W / view.vw, view.H / view.vh), dw = view.vw * s, dh = view.vh * s, ox = (view.W - dw) / 2, oy = (view.H - dh) / 2;
+  const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, visibility: 0.1 }));
+  for (const [i, p] of Object.entries(pts)) lm[i] = { x: 1 - (p.x - ox) / dw, y: (p.y - oy) / dh, visibility: 0.95 };
+  return lm;
+}
+
+// ── 啟動 ──
+load(); save(); render();
+if (DEBUG) {
+  window.__box = { get state() { return st; }, G, levelInfo };
+  $('#debugStar').onclick = () => { const i = unlockedCount(st) - 1; const info = levelInfo(i); recordPlay(st, i, { hits: info.targets, total: info.targets, score: 0, maxCombo: 0 }, today()); save(); render(); };
+}
+</script>
+</body>
+</html>
