@@ -21,7 +21,7 @@
 <meta name="twitter:title" content="拳擊大冒險｜出拳拆大樓，挑戰全球排行榜">
 <meta name="twitter:description" content="免費手機拳擊遊戲：前鏡頭偵測雙手，大樓頂樓亮燈就出拳打爛它。20 關冒險加 60 秒挑戰賽，打進全球前 10 名可留下名字與國家。免下載、免註冊，鏡頭畫面不上傳。">
 <meta name="twitter:image" content="https://box.adventurehotairballoon.com/og.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "拳擊大冒險", "url": "https://box.adventurehotairballoon.com/", "description": "免費手機拳擊遊戲：前鏡頭偵測雙手，大樓頂樓亮燈就出拳打爛它。20 關冒險加 60 秒挑戰賽，打進全球前 10 名可留下名字與國家。免下載、免註冊，鏡頭畫面不上傳。", "image": "https://box.adventurehotairballoon.com/og.png", "inLanguage": "zh-Hant", "genre": ["拳擊", "健身", "體感遊戲"], "gamePlatform": ["手機瀏覽器", "Web browser"], "applicationCategory": "GameApplication", "operatingSystem": "iOS, Android", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"}, "author": {"@type": "Organization", "name": "熱氣球冒險之旅", "url": "https://adventurehotairballoon.com/"}, "publisher": {"@type": "Organization", "name": "熱氣球冒險之旅", "url": "https://adventurehotairballoon.com/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "拳擊大冒險", "url": "https://box.adventurehotairballoon.com/", "description": "免費手機拳擊遊戲：前鏡頭偵測雙手，大樓頂樓亮燈就出拳打爛它。20 關冒險加 60 秒挑戰賽，打進全球前 10 名可留下名字與國家。免下載、免註冊，鏡頭畫面不上傳。", "image": "https://box.adventurehotairballoon.com/og.png", "inLanguage": "zh-Hant", "genre": ["拳擊", "健身", "體感遊戲"], "gamePlatform": ["手機瀏覽器", "Web browser"], "applicationCategory": "GameApplication", "operatingSystem": "iOS, Android", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "TWD"}, "author": {"@type": "Organization", "name": "熱氣球冒險之旅", "url": "https://www.adventurehotairballoon.com/"}, "publisher": {"@type": "Organization", "name": "熱氣球冒險之旅", "url": "https://www.adventurehotairballoon.com/"}}</script>
 <title>拳擊大冒險｜免費手機拳擊遊戲，出拳拆大樓、挑戰全球排行榜</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -207,7 +207,7 @@ td.st{color:var(--accent);white-space:nowrap}
 
   <section class="card challenge" aria-labelledby="chTitle">
     <div class="zone-head"><h2 id="chTitle">挑戰賽</h2><span id="myBest">我的最佳 0</span></div>
-    <p class="muted">60 秒內 8 棟大樓輪流亮燈，節奏越來越快。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
+    <p class="muted">高手模式：60 秒、5 條命，靶更小、節奏越來越快，漏掉 5 棟就出局。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
     <ol class="board" id="board"><li class="empty">讀取排行榜…</li></ol>
     <button id="challengeBtn">開始挑戰</button>
   </section>
@@ -348,8 +348,14 @@ function pickSlot(info, occupied, last, rnd = Math.random) {
 }
 function scoreFor(combo) { return Math.round(100 * (1 + Math.min(4, Math.floor(combo / 5)) * 0.5)); }
 
-// ── 挑戰賽：60 秒、8 個靶位全開、越打越快。數字要跟 worker/src/rules.js 一致 ──
-const CHALLENGE = { duration: 60000, life: 1000, maxOn: 3 };
+// ── 挑戰賽：60 秒、8 個靶位全開、越打越快、靶更小、漏 5 個就結束。數字要跟 worker/src/rules.js 一致 ──
+const CHALLENGE = {
+  duration: 60000, lives: 5,
+  radius: 0.32,                    // 靶半徑（肩寬），冒險模式是 TH.RADIUS 0.4
+  interval: [750, 330],            // 出靶間隔：開始 → 60 秒時（毫秒）
+  life: [1100, 550],               // 每個靶亮多久：開始 → 60 秒時
+  maxOn: [3, 4], maxOnAt: 30000,   // 30 秒後同時最多 4 棟
+};
 const COUNTRIES = {
   TW: '台灣', JP: '日本', KR: '韓國', HK: '香港', MO: '澳門', CN: '中國', SG: '新加坡', MY: '馬來西亞', TH: '泰國', VN: '越南',
   PH: '菲律賓', ID: '印尼', IN: '印度', AU: '澳洲', NZ: '紐西蘭', US: '美國', CA: '加拿大', MX: '墨西哥', BR: '巴西', AR: '阿根廷',
@@ -358,9 +364,12 @@ const COUNTRIES = {
   SA: '沙烏地阿拉伯', EG: '埃及', ZA: '南非', NG: '奈及利亞', XX: '其他',
 };
 function challengeInfo() {
-  return { index: -1, challenge: true, zone: 3, pos: 0, boss: false, tiers: [0, 1, 2, 3], slots: Object.keys(SLOTS), interval: 900, life: CHALLENGE.life, targets: Infinity, maxOn: CHALLENGE.maxOn, duration: CHALLENGE.duration };
+  return { index: -1, challenge: true, zone: 3, pos: 0, boss: false, tiers: [0, 1, 2, 3], slots: Object.keys(SLOTS), interval: CHALLENGE.interval[0], life: CHALLENGE.life[0], targets: Infinity, maxOn: CHALLENGE.maxOn[0], duration: CHALLENGE.duration, radius: CHALLENGE.radius, lives: CHALLENGE.lives };
 }
-function challengeInterval(clock) { return Math.round(Math.max(450, 900 - 450 * clock / CHALLENGE.duration)); }
+const lerpAt = ([a, b], clock) => Math.round(a + (b - a) * Math.min(1, Math.max(0, clock / CHALLENGE.duration)));
+function challengeInterval(clock) { return lerpAt(CHALLENGE.interval, clock); }
+function challengeLife(clock) { return lerpAt(CHALLENGE.life, clock); }
+function challengeMaxOn(clock) { return clock < CHALLENGE.maxOnAt ? CHALLENGE.maxOn[0] : CHALLENGE.maxOn[1]; }
 // 分數能不能擠進前 10 名
 function qualifies(score, top) { return score > 0 && (top.length < 10 || score > (Number(top[top.length - 1].score) || 0)); }
 function flag(code) { return code === 'XX' || !/^[A-Z]{2}$/.test(code) ? '🏳️' : String.fromCodePoint(...[...code].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)); }
@@ -400,8 +409,8 @@ function makeHands() {
     },
   };
 }
-function newTarget(key, f, hands, born, id = 0) {
-  const p = slotPoint(key, f), t = { id, slot: key, x: p.x, y: p.y, r: TH.RADIUS * f.S, born, st: { L: { armed: true }, R: { armed: true } } };
+function newTarget(key, f, hands, born, id = 0, radius = TH.RADIUS, life = 0) {
+  const p = slotPoint(key, f), t = { id, slot: key, x: p.x, y: p.y, r: radius * f.S, born, life, st: { L: { armed: true }, R: { armed: true } } };
   // 生成時手已經在靶上：要先離開再碰進來才算
   for (const h of ['L', 'R']) { const s = hands?.[h]; if (s?.ok && Math.hypot(s.x - t.x, s.y - t.y) <= t.r) t.st[h].armed = false; }
   return t;
@@ -532,9 +541,10 @@ function openPrep(i) {
   prepLevel = i;
   if (i === 'C') {
     $('#prepTitle').textContent = '挑戰賽';
-    $('#prepText').textContent = '60 秒內拆越多越好。8 棟大樓全部會亮，節奏會越來越快，連擊斷掉加成就沒了。';
+    $('#prepText').textContent = '高手模式：60 秒內拆越多越好。8 棟大樓全部會亮，靶更小、節奏越來越快，漏太多就出局。';
     $('#prepFacts').replaceChildren(
-      el('li', '', `限時 ${CHALLENGE.duration / 1000} 秒，同時最多 ${CHALLENGE.maxOn} 棟亮燈，每次亮約 ${(CHALLENGE.life / 1000).toFixed(1)} 秒`),
+      el('li', '', `限時 ${CHALLENGE.duration / 1000} 秒，有 ${CHALLENGE.lives} 條命：漏掉 ${CHALLENGE.lives} 棟就提早結束`),
+      el('li', '', `靶比冒險模式小，亮燈時間從 ${(CHALLENGE.life[0] / 1000).toFixed(1)} 秒縮短到 ${(CHALLENGE.life[1] / 1000).toFixed(2)} 秒，後半段同時最多 ${CHALLENGE.maxOn[1]} 棟`),
       el('li', '', '打中 1 下 100 分，連擊 5 下起每下加成，最高 300 分'),
       el('li', '', st.cBest ? `你的最佳：${st.cBest} 分` : '打完可以看看能不能擠進全球前 10 名'),
     );
@@ -585,7 +595,7 @@ function getView() { const g = $('#game'), v = $('#video'); return { W: g.client
 async function startLevel(i) {
   const info = i === 'C' ? challengeInfo() : levelInfo(i);
   Object.assign(G, { active: true, info, phase: 'frame', bodySince: 0, lostSince: 0, clock: 0, lastNow: 0, spawned: 0, hits: 0, wrong: 0, combo: 0, maxCombo: 0, score: 0,
-    targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, towers: {}, bossT: null, razed: 0, collapsing: new Set() });
+    targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, lives: info.lives || 0, outOfLives: false, towers: {}, bossT: null, razed: 0, collapsing: new Set() });
   $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren(); $('#layer').classList.remove('paused');
   $('#game').classList.remove('playing'); $('#game').classList.add('show');
   $('#bossBox').hidden = !info.boss; $('#bossName').textContent = info.boss ? `BOSS・${ZONES[info.zone].boss}` : ''; $('#bossBar').style.width = '100%';
@@ -683,15 +693,16 @@ function step(lm, now) {
   for (const t of [...G.targets]) {
     const res = judge(t, hands);
     if (res === 'hit') onHit(t);
-    else if (G.clock - t.born > G.info.life) onMiss(t);
+    else if (G.clock - t.born > t.life) onMiss(t);
+    if (G.phase !== 'play') return;   // 命用完，onMiss 已經結束這一局
   }
   const I = G.info;
   if (I.challenge) {
     $('#progBar').style.width = `${Math.min(100, G.clock / I.duration * 100)}%`;
-    const h = `剩 ${Math.max(0, Math.ceil((I.duration - G.clock) / 1000))} 秒・已拆 ${G.razed} 棟`;
+    const h = `剩 ${Math.max(0, Math.ceil((I.duration - G.clock) / 1000))} 秒・${'♥'.repeat(G.lives)}${'♡'.repeat(I.lives - G.lives)}・已拆 ${G.razed} 棟`;
     if ($('#hint').textContent !== h) $('#hint').textContent = h;
   }
-  if ((I.challenge ? G.clock < I.duration : G.spawned < I.targets) && G.targets.length < I.maxOn && G.clock >= G.nextSpawn) spawn(hands);
+  if ((I.challenge ? G.clock < I.duration : G.spawned < I.targets) && G.targets.length < (I.challenge ? challengeMaxOn(G.clock) : I.maxOn) && G.clock >= G.nextSpawn) spawn(hands);
   if (G.msgUntil && now > G.msgUntil) { G.msgUntil = 0; setMsg(''); }
   if ((I.challenge ? G.clock >= I.duration : G.spawned >= I.targets) && !G.targets.length) {
     G.phase = 'done';
@@ -721,11 +732,11 @@ function startCountdown() {
 function spawn(hands) {
   const occupied = new Set([...G.targets.map(t => t.slot), ...G.collapsing]);
   const key = pickSlot(G.info, occupied, G.lastSlot); if (!key) return;
-  const t = newTarget(key, G.f, hands, G.clock, G.nextId++);
+  const I = G.info, t = newTarget(key, G.f, hands, G.clock, G.nextId++, I.radius || TH.RADIUS, I.challenge ? challengeLife(G.clock) : I.life);
   G.lastSlot = key; G.spawned++; G.nextSpawn = G.clock + (G.info.challenge ? challengeInterval(G.clock) : G.info.interval);
   const d = el('div', 'target'); const size = Math.round(t.r * 2);
   Object.assign(d.style, { left: `${t.x - t.r}px`, top: `${t.y - t.r}px`, width: `${size}px`, height: `${size}px` });
-  const ring = el('i', 'ring'); ring.style.setProperty('--life', `${G.info.life}ms`); d.append(ring);
+  const ring = el('i', 'ring'); ring.style.setProperty('--life', `${t.life}ms`); d.append(ring);
   $('#layer').append(d); t.el = d;
   G.targets.push(t);
   if (!G.info.challenge) $('#progBar').style.width = `${G.spawned / G.info.targets * 100}%`;
@@ -760,7 +771,7 @@ function buildCity() {
 // 每一幀讓大樓與亮起的頂樓跟著身體位置
 function layoutCity(H) {
   const f = G.f; if (!f) return;
-  const r = TH.RADIUS * f.S;
+  const r = (G.info.radius || TH.RADIUS) * f.S;
   for (const [k, tw] of Object.entries(G.towers)) {
     const p = slotPoint(k, f), w = r * 2.3, top = p.y - r * 1.15;
     Object.assign(tw.el.style, { left: `${p.x - w / 2}px`, top: `${top}px`, width: `${w}px`, height: `${H - top + 8}px` });
@@ -804,6 +815,18 @@ function smash(t) {
   }, 900);
 }
 function onMiss(t) {
+  if (G.info.challenge) {
+    G.lives = Math.max(0, G.lives - 1);
+    if (!G.lives) {
+      // 命用完：清掉場上的靶，直接結算
+      removeTarget(t, 'miss'); G.targets.forEach(x => x.el.remove()); G.targets = [];
+      G.outOfLives = true; G.phase = 'done'; G.combo = 0; $('#combo').textContent = '';
+      setMsg('出局！'); crunch(true); shake(true);
+      later(finishLevel, 900);
+      return;
+    }
+    flash(`漏掉了！剩 ${G.lives} 條命`, performance.now());
+  }
   removeTarget(t, 'miss');
   if (G.combo >= 5) flash('連擊中斷', performance.now());
   G.combo = 0; $('#combo').textContent = '';
@@ -871,7 +894,8 @@ function finishChallenge() {
   if (best) st.cBest = r.score;
   st.plays++; save(); render();
   if (r.hits) cheer(); else beep(220, 0.3);
-  showResult({ level: 'C', r, title: best && r.hits ? '刷新個人紀錄！' : '挑戰結束', text: `60 秒拆掉 ${razed} 棟大樓。` });
+  const secs = Math.round(Math.min(G.clock, G.info.duration) / 1000);
+  showResult({ level: 'C', r, title: best && r.hits ? '刷新個人紀錄！' : G.outOfLives ? '出局！' : '挑戰結束', text: G.outOfLives ? `撐了 ${secs} 秒，拆掉 ${razed} 棟大樓。` : `60 秒拆掉 ${razed} 棟大樓，還剩 ${G.lives} 條命。` });
   loadBoard().then(() => offerSubmit(r));
 }
 function offerSubmit(r) {
