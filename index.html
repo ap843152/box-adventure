@@ -154,6 +154,23 @@ details.card summary{font-family:var(--font-display);font-size:18px;cursor:point
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:var(--space-2)}
 td{padding:8px 4px;border-bottom:1px solid var(--line)}
 td.st{color:var(--accent);white-space:nowrap}
+/* 挑戰賽與排行榜 */
+.challenge{border:2px solid var(--accent)}
+.challenge .zone-head h2{font-size:22px}
+.board{list-style:none;padding:0;margin:var(--space-3) 0;display:grid;gap:4px}
+.board li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;background:var(--surface-mist);border-radius:var(--radius-sm);padding:6px 10px;font-size:15px}
+.board li.empty{display:block;color:var(--ink-muted);font-size:14px}
+.board li.me{box-shadow:inset 0 0 0 2px var(--accent)}
+.board .rk{font-family:var(--font-display);color:var(--accent)}
+.board .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .ct{color:var(--ink-muted);font-size:12px;margin-left:6px}
+.board .sc{font-family:var(--font-display);font-variant-numeric:tabular-nums}
+.challenge>button{width:100%}
+.submit{display:grid;gap:var(--space-2);text-align:left;background:var(--surface-mist);border-radius:var(--radius-md);padding:var(--space-3);margin-top:var(--space-3)}
+.submit-title{font-family:var(--font-display);font-size:20px;margin:0;color:var(--accent)}
+.submit label{display:grid;gap:4px;font-size:14px;font-weight:700}
+.submit input,.submit select{font:inherit;font-weight:400;min-height:44px;border-radius:var(--radius-sm);border:2px solid var(--line);background:var(--surface);color:var(--ink);padding:0 10px}
+.submit input:focus-visible,.submit select:focus-visible{outline:none;border-color:var(--focus-ring)}
 .note{font-size:12px;color:var(--ink-muted);text-align:center;margin-top:var(--space-6);line-height:1.6}
 .debug{border:2px dashed var(--danger);border-radius:var(--radius-md);padding:var(--space-3);margin-top:var(--space-4);display:none}
 .debug.show{display:block}
@@ -170,6 +187,13 @@ td.st{color:var(--accent);white-space:nowrap}
     <div class="pills"><span class="pill" id="starPill">★ 0 / 60</span><span class="pill" id="xpPill"><b>0</b> XP</span></div>
   </header>
   <div class="rank"><div class="rank-row"><span id="rankName">Lv.1 新手拳手</span><span id="rankText">0 / 100 XP</span></div><div class="bar"><i id="rankBar"></i></div></div>
+
+  <section class="card challenge" aria-labelledby="chTitle">
+    <div class="zone-head"><h2 id="chTitle">挑戰賽</h2><span id="myBest">我的最佳 0</span></div>
+    <p class="muted">60 秒內 8 棟大樓輪流亮燈，節奏越來越快。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
+    <ol class="board" id="board"><li class="empty">讀取排行榜…</li></ol>
+    <button id="challengeBtn">開始挑戰</button>
+  </section>
 
   <div id="map"></div>
 
@@ -224,6 +248,13 @@ td.st{color:var(--accent);white-space:nowrap}
     <div><b id="rScore">0</b><small>分數</small></div>
   </div>
   <p class="muted" id="resultText"></p>
+  <form class="submit" id="submitForm" hidden>
+    <p class="submit-title">打進前 10 名！留下你的名字</p>
+    <label>名字（最多 12 個字）<input id="nameInput" maxlength="24" autocomplete="nickname" enterkeyhint="send"></label>
+    <label>國家<select id="countrySelect"></select></label>
+    <p class="muted" id="submitMsg" role="status"></p>
+    <button type="submit" id="submitBtn">登上排行榜</button>
+  </form>
   <div class="actions">
     <button id="resultNext" hidden>下一關</button>
     <button class="secondary" id="resultRetry" hidden>再挑戰一次</button>
@@ -300,6 +331,23 @@ function pickSlot(info, occupied, last, rnd = Math.random) {
 }
 function scoreFor(combo) { return Math.round(100 * (1 + Math.min(4, Math.floor(combo / 5)) * 0.5)); }
 
+// ── 挑戰賽：60 秒、8 個靶位全開、越打越快。數字要跟 worker/src/rules.js 一致 ──
+const CHALLENGE = { duration: 60000, life: 1000, maxOn: 3 };
+const COUNTRIES = {
+  TW: '台灣', JP: '日本', KR: '韓國', HK: '香港', MO: '澳門', CN: '中國', SG: '新加坡', MY: '馬來西亞', TH: '泰國', VN: '越南',
+  PH: '菲律賓', ID: '印尼', IN: '印度', AU: '澳洲', NZ: '紐西蘭', US: '美國', CA: '加拿大', MX: '墨西哥', BR: '巴西', AR: '阿根廷',
+  GB: '英國', FR: '法國', DE: '德國', IT: '義大利', ES: '西班牙', NL: '荷蘭', SE: '瑞典', NO: '挪威', FI: '芬蘭', DK: '丹麥',
+  PL: '波蘭', CH: '瑞士', AT: '奧地利', BE: '比利時', PT: '葡萄牙', IE: '愛爾蘭', TR: '土耳其', UA: '烏克蘭', IL: '以色列', AE: '阿聯',
+  SA: '沙烏地阿拉伯', EG: '埃及', ZA: '南非', NG: '奈及利亞', XX: '其他',
+};
+function challengeInfo() {
+  return { index: -1, challenge: true, zone: 3, pos: 0, boss: false, tiers: [0, 1, 2, 3], slots: Object.keys(SLOTS), interval: 900, life: CHALLENGE.life, targets: Infinity, maxOn: CHALLENGE.maxOn, duration: CHALLENGE.duration };
+}
+function challengeInterval(clock) { return Math.round(Math.max(450, 900 - 450 * clock / CHALLENGE.duration)); }
+// 分數能不能擠進前 10 名
+function qualifies(score, top) { return score > 0 && (top.length < 10 || score > (Number(top[top.length - 1].score) || 0)); }
+function flag(code) { return code === 'XX' || !/^[A-Z]{2}$/.test(code) ? '🏳️' : String.fromCodePoint(...[...code].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)); }
+
 // ── 姿勢 ──
 // 影片座標 → 螢幕像素（影片鏡像顯示、object-fit: cover 裁切）
 function viewMap(view) {
@@ -361,6 +409,9 @@ const MODEL = {
 };
 const STORE = 'boxAdventure.v1';
 const TOWER_HP = 3;   // 同一棟大樓打幾下會倒
+// 排行榜伺服器（Cloudflare Worker）網址；空字串代表還沒部署，挑戰賽照樣能玩，只是不能上榜
+const LEADERBOARD_URL = '';
+const boardURL = () => (DEBUG ? window.__boxBoardURL || '' : LEADERBOARD_URL);   // 測試模式不會送到正式排行榜
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -374,7 +425,9 @@ function load() {
     const x = JSON.parse(raw); if (!x || typeof x !== 'object') return;
     const nums = a => Array.isArray(a) ? a.slice(0, LEVEL_COUNT).map(n => Math.max(0, Math.floor(Number(n) || 0))) : [];
     st = { ...freshState(), xp: Math.max(0, Number(x.xp) || 0), plays: Number(x.plays) || 0, stars: nums(x.stars).map(n => Math.min(3, n)), best: nums(x.best),
-      history: Array.isArray(x.history) ? x.history.filter(h => h && typeof h === 'object').slice(0, 20) : [] };
+      history: Array.isArray(x.history) ? x.history.filter(h => h && typeof h === 'object').slice(0, 20) : [],
+      cBest: Math.max(0, Math.floor(Number(x.cBest) || 0)),
+      player: x.player && typeof x.player === 'object' ? { name: typeof x.player.name === 'string' ? [...x.player.name].slice(0, 12).join('') : '', country: Object.hasOwn(COUNTRIES, x.player.country) ? x.player.country : 'TW' } : null };
   } catch (e) { console.warn('讀取紀錄失敗', e); }
 }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(st)); } catch (e) { console.warn('儲存失敗', e); } }
@@ -429,6 +482,7 @@ function render() {
   });
   if (!rows.length) { const tr = el('tr'); tr.append(el('td', '', '還沒有紀錄，打第一關吧！')); rows.push(tr); }
   $('#history').replaceChildren(...rows);
+  $('#myBest').textContent = `我的最佳 ${st.cBest || 0}`;
   if (DEBUG) $('#debugBox').classList.add('show');
 }
 function renderMap() {
@@ -459,6 +513,17 @@ $('#clearBtn').onclick = () => { if (!confirm('確定清除這台裝置上的所
 let prepLevel = 0;
 function openPrep(i) {
   prepLevel = i;
+  if (i === 'C') {
+    $('#prepTitle').textContent = '挑戰賽';
+    $('#prepText').textContent = '60 秒內拆越多越好。8 棟大樓全部會亮，節奏會越來越快，連擊斷掉加成就沒了。';
+    $('#prepFacts').replaceChildren(
+      el('li', '', `限時 ${CHALLENGE.duration / 1000} 秒，同時最多 ${CHALLENGE.maxOn} 棟亮燈，每次亮約 ${(CHALLENGE.life / 1000).toFixed(1)} 秒`),
+      el('li', '', '打中 1 下 100 分，連擊 5 下起每下加成，最高 300 分'),
+      el('li', '', st.cBest ? `你的最佳：${st.cBest} 分` : '打完可以看看能不能擠進全球前 10 名'),
+    );
+    $('#prep').classList.add('show');
+    return;
+  }
   const info = levelInfo(i), z = ZONES[info.zone];
   $('#prepTitle').textContent = levelName(i);
   $('#prepText').textContent = info.boss ? `${z.boss}躲在後面的大樓裡，頂樓亮得更快、更多。把它的血條打到底，整棟大樓就會倒。` : z.desc;
@@ -470,6 +535,7 @@ function openPrep(i) {
   );
   $('#prep').classList.add('show');
 }
+$('#challengeBtn').onclick = () => openPrep('C');
 $('#prepCancel').onclick = () => $('#prep').classList.remove('show');
 $('#prepStart').onclick = () => {
   if (!$('#safetyCheck').checked) { const p = $('#safetyCheck').parentElement; p.classList.remove('pop'); void p.offsetWidth; p.classList.add('pop'); return; }
@@ -500,14 +566,15 @@ function setMsg(t) { $('#msg').textContent = t; }
 function getView() { const g = $('#game'), v = $('#video'); return { W: g.clientWidth || innerWidth, H: g.clientHeight || innerHeight, vw: DEBUG ? 720 : v.videoWidth || 720, vh: DEBUG ? 1280 : v.videoHeight || 1280 }; }
 
 async function startLevel(i) {
-  const info = levelInfo(i);
+  const info = i === 'C' ? challengeInfo() : levelInfo(i);
   Object.assign(G, { active: true, info, phase: 'frame', bodySince: 0, lostSince: 0, clock: 0, lastNow: 0, spawned: 0, hits: 0, wrong: 0, combo: 0, maxCombo: 0, score: 0,
     targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, towers: {}, bossT: null, razed: 0, collapsing: new Set() });
   $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren(); $('#layer').classList.remove('paused');
   $('#game').classList.remove('playing'); $('#game').classList.add('show');
   $('#bossBox').hidden = !info.boss; $('#bossName').textContent = info.boss ? `BOSS・${ZONES[info.zone].boss}` : ''; $('#bossBar').style.width = '100%';
   $('#progBar').style.width = '0%'; $('#score').textContent = '0'; $('#combo').textContent = '';
-  $('#hint').textContent = levelName(i);
+  $('#hint').textContent = i === 'C' ? '挑戰賽' : levelName(i);
+  if (i === 'C') loadBoard();
   setBig(''); setMsg('');
   beep(520, 0.05);
   try {
@@ -602,9 +669,14 @@ function step(lm, now) {
     else if (G.clock - t.born > G.info.life) onMiss(t);
   }
   const I = G.info;
-  if (G.spawned < I.targets && G.targets.length < I.maxOn && G.clock >= G.nextSpawn) spawn(hands);
+  if (I.challenge) {
+    $('#progBar').style.width = `${Math.min(100, G.clock / I.duration * 100)}%`;
+    const h = `剩 ${Math.max(0, Math.ceil((I.duration - G.clock) / 1000))} 秒・已拆 ${G.razed} 棟`;
+    if ($('#hint').textContent !== h) $('#hint').textContent = h;
+  }
+  if ((I.challenge ? G.clock < I.duration : G.spawned < I.targets) && G.targets.length < I.maxOn && G.clock >= G.nextSpawn) spawn(hands);
   if (G.msgUntil && now > G.msgUntil) { G.msgUntil = 0; setMsg(''); }
-  if (G.spawned >= I.targets && !G.targets.length) {
+  if ((I.challenge ? G.clock >= I.duration : G.spawned >= I.targets) && !G.targets.length) {
     G.phase = 'done';
     if (I.boss && G.bossT && G.hits >= Math.ceil(I.targets * STAR_RATE[0])) {
       // 打倒 Boss：後面的大樓整棟倒下
@@ -633,13 +705,13 @@ function spawn(hands) {
   const occupied = new Set([...G.targets.map(t => t.slot), ...G.collapsing]);
   const key = pickSlot(G.info, occupied, G.lastSlot); if (!key) return;
   const t = newTarget(key, G.f, hands, G.clock, G.nextId++);
-  G.lastSlot = key; G.spawned++; G.nextSpawn = G.clock + G.info.interval;
+  G.lastSlot = key; G.spawned++; G.nextSpawn = G.clock + (G.info.challenge ? challengeInterval(G.clock) : G.info.interval);
   const d = el('div', 'target'); const size = Math.round(t.r * 2);
   Object.assign(d.style, { left: `${t.x - t.r}px`, top: `${t.y - t.r}px`, width: `${size}px`, height: `${size}px` });
   const ring = el('i', 'ring'); ring.style.setProperty('--life', `${G.info.life}ms`); d.append(ring);
   $('#layer').append(d); t.el = d;
   G.targets.push(t);
-  $('#progBar').style.width = `${G.spawned / G.info.targets * 100}%`;
+  if (!G.info.challenge) $('#progBar').style.width = `${G.spawned / G.info.targets * 100}%`;
 }
 function removeTarget(t, cls) {
   G.targets = G.targets.filter(x => x !== t);
@@ -720,6 +792,7 @@ function onMiss(t) {
   G.combo = 0; $('#combo').textContent = '';
 }
 function finishLevel() {
+  if (G.info.challenge) return finishChallenge();
   const i = G.info.index, r = { hits: G.hits, total: G.info.targets, score: G.score, maxCombo: G.maxCombo };
   stopGame();
   const res = recordPlay(st, i, r, today());
@@ -735,20 +808,86 @@ function finishLevel() {
 let resultLevel = null;
 function showResult({ level = null, stars = null, r = null, xp = 0, title, text }) {
   resultLevel = level;
+  $('#submitForm').hidden = true;
   const s = $('#resultStars'); s.replaceChildren();
   if (stars !== null) for (let n = 0; n < 3; n++) s.append(el('span', n < stars ? '' : 'off', '★'));
   $('#resultTitle').textContent = title;
   $('#resultXp').textContent = xp ? `+${xp} XP` : ''; $('#resultXp').hidden = !xp;
   $('#resultGrid').hidden = !r;
-  if (r) { $('#rHit').textContent = `${Math.round(r.hits / r.total * 100)}%`; $('#rCombo').textContent = String(r.maxCombo); $('#rScore').textContent = String(r.score); }
+  if (r) { $('#rHit').textContent = `${r.total ? Math.round(r.hits / r.total * 100) : 0}%`; $('#rCombo').textContent = String(r.maxCombo); $('#rScore').textContent = String(r.score); }
   $('#resultText').textContent = text || '';
   $('#resultRetry').hidden = level === null;
-  $('#resultNext').hidden = level === null || !stars || level + 1 >= LEVEL_COUNT;
+  $('#resultNext').hidden = level === null || level === 'C' || !stars || level + 1 >= LEVEL_COUNT;
   $('#result').classList.add('show');
 }
 $('#resultClose').onclick = () => $('#result').classList.remove('show');
 $('#resultRetry').onclick = () => { $('#result').classList.remove('show'); startLevel(resultLevel); };
 $('#resultNext').onclick = () => { $('#result').classList.remove('show'); openPrep(resultLevel + 1); };
+
+// ── 挑戰賽結束與排行榜 ──
+let board = [], boardNote = '讀取排行榜…', pendingEntry = null;
+async function loadBoard() {
+  const url = boardURL();
+  if (!url) { boardNote = DEBUG ? '測試模式：沒有連正式排行榜' : '排行榜準備中，先挑戰看看自己的最佳成績！'; renderBoard(); return; }
+  try {
+    const r = await fetch(`${url}/top`, { cache: 'no-store' });
+    const j = await r.json();
+    board = Array.isArray(j.top) ? j.top.slice(0, 10) : [];
+    boardNote = '還沒有人上榜，第一名就是你！';
+  } catch (e) { console.warn('排行榜讀取失敗', e); boardNote = '排行榜暫時連不上'; }
+  renderBoard();
+}
+function renderBoard(meIdx = -1) {
+  if (!board.length) { $('#board').replaceChildren(el('li', 'empty', boardNote)); return; }
+  $('#board').replaceChildren(...board.map((x, i) => {
+    const c = Object.hasOwn(COUNTRIES, x.country) ? x.country : 'XX';
+    const li = el('li', i === meIdx ? 'me' : ''), nm = el('span', 'nm', `${flag(c)} ${String(x.name ?? '')}`);
+    nm.append(el('span', 'ct', COUNTRIES[c]));
+    li.append(el('span', 'rk', String(i + 1)), nm, el('span', 'sc', String(Math.max(0, Math.floor(Number(x.score) || 0)))));
+    return li;
+  }));
+}
+function finishChallenge() {
+  const r = { hits: G.hits, total: G.spawned, score: G.score, maxCombo: G.maxCombo }, razed = G.razed;
+  stopGame();
+  const best = r.score > (st.cBest || 0);
+  if (best) st.cBest = r.score;
+  st.plays++; save(); render();
+  if (r.hits) cheer(); else beep(220, 0.3);
+  showResult({ level: 'C', r, title: best && r.hits ? '刷新個人紀錄！' : '挑戰結束', text: `60 秒拆掉 ${razed} 棟大樓。` });
+  loadBoard().then(() => offerSubmit(r));
+}
+function offerSubmit(r) {
+  if (!r.hits || !$('#result').classList.contains('show') || resultLevel !== 'C') return;
+  if (!boardURL()) { if (DEBUG) $('#resultText').textContent += '（測試模式不會送出成績）'; return; }
+  if (!qualifies(r.score, board)) { $('#resultText').textContent += ' 這次沒擠進前 10 名，再接再厲！'; return; }
+  pendingEntry = { score: r.score, hits: r.hits, total: r.total };
+  $('#nameInput').value = st.player?.name || '';
+  $('#countrySelect').value = st.player?.country || 'TW';
+  $('#submitMsg').textContent = '名字會公開顯示在排行榜上，請不要填真實全名或個人資料。';
+  $('#submitBtn').disabled = false;
+  $('#submitForm').hidden = false;
+}
+const SUBMIT_ERR = { bad_name: '這個名字不能用，換一個試試。', too_fast: '送太快了，等幾秒再試。', day_limit: '今天送出太多次了，明天再來。', bad_country: '請選擇國家。', bad_score: '這筆成績無法登記。', origin: '這個網址不能送出成績。' };
+$('#submitForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!pendingEntry) return;
+  const name = $('#nameInput').value.replace(/\s+/g, ' ').trim(), country = $('#countrySelect').value, n = [...name].length;
+  if (n < 1 || n > 12) { $('#submitMsg').textContent = '名字要 1～12 個字。'; return; }
+  $('#submitBtn').disabled = true; $('#submitMsg').textContent = '送出中…';
+  try {
+    const res = await fetch(`${boardURL()}/score`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, country, ...pendingEntry }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { $('#submitMsg').textContent = SUBMIT_ERR[j.error] || '送出失敗，請稍後再試。'; $('#submitBtn').disabled = false; return; }
+    pendingEntry = null;
+    st.player = { name, country }; save();
+    if (Array.isArray(j.top)) board = j.top.slice(0, 10);
+    const rank = Number(j.rank) || 0;
+    renderBoard(rank >= 1 && rank <= 10 ? rank - 1 : -1);
+    $('#submitForm').hidden = true;
+    $('#resultText').textContent = rank >= 1 && rank <= 10 ? `登上排行榜第 ${rank} 名！回到首頁就看得到。` : `目前排第 ${rank} 名，差一點進前 10。`;
+  } catch (err) { console.warn('送出失敗', err); $('#submitMsg').textContent = '網路連不上，請稍後再試。'; $('#submitBtn').disabled = false; }
+};
 
 // 離開頁面時關鏡頭
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.active && !DEBUG) { stopGame(); showResult({ title: '已暫停', text: '離開畫面時會自動關閉鏡頭，這一關要重新開始。' }); } });
@@ -782,6 +921,8 @@ function debugPose(now) {
 
 // ── 啟動 ──
 load(); save(); render();
+$('#countrySelect').replaceChildren(...Object.entries(COUNTRIES).map(([k, v]) => { const o = el('option', '', `${flag(k)} ${v}`); o.value = k; return o; }));
+loadBoard();
 if (DEBUG) {
   window.__box = { get state() { return st; }, G, levelInfo };
   $('#debugStar').onclick = () => { const i = unlockedCount(st) - 1; const info = levelInfo(i); recordPlay(st, i, { hits: info.targets, total: info.targets, score: 0, maxCombo: 0 }, today()); save(); render(); };
