@@ -410,7 +410,7 @@ const MODEL = {
 const STORE = 'boxAdventure.v1';
 const TOWER_HP = 3;   // 同一棟大樓打幾下會倒
 // 排行榜伺服器（Cloudflare Worker）網址；空字串代表還沒部署，挑戰賽照樣能玩，只是不能上榜
-const LEADERBOARD_URL = '';
+const LEADERBOARD_URL = 'https://box-leaderboard.ap843152.workers.dev';
 const boardURL = () => (DEBUG ? window.__boxBoardURL || '' : LEADERBOARD_URL);   // 測試模式不會送到正式排行榜
 const DEBUG = new URLSearchParams(location.search).has('debug');
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
