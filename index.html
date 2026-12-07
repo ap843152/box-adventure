@@ -639,7 +639,8 @@ async function startLevel(i) {
     if (!DEBUG) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('NO_CAMERA');
       setBusy(true, '開啟鏡頭…');
-      G.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+      // 省電：姿勢模型本來就會把畫面縮成 256×256 來看，鏡頭開 640×480、每秒 30 張就夠，開 720p／60 張只會讓手機變熱
+      G.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
       const v = $('#video'); v.srcObject = G.stream; await v.play();
       setBusy(true, '載入姿勢模型…');
       G.detector = await getDetector();
@@ -677,12 +678,15 @@ function loop() {
   else { const v = $('#video'); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => loop()); else G.loopId = requestAnimationFrame(loop); }
 }
 let lastVideoTime = -1;
+const DETECT_GAP = 25;   // 毫秒：姿勢偵測最多每秒約 40 次（30 張的鏡頭有抖動，留一點餘裕才不會漏張）
 function readPose(now) {
   let raw = null;
   if (DEBUG) raw = debugPose(now);
   else {
     const v = $('#video');
     if (v.readyState < 2 || v.currentTime === lastVideoTime) return null;
+    if (now - (G.lastDetect || 0) < DETECT_GAP) return null;   // 有些手機不理 max: 30，這裡再擋一次
+    G.lastDetect = now;
     lastVideoTime = v.currentTime;
     try { raw = G.detector.detectForVideo(v, now).landmarks?.[0] || null; } catch (e) { console.error('偵測錯誤', e); return null; }
   }
