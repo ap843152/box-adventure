@@ -219,7 +219,7 @@ td.st{color:var(--accent);white-space:nowrap}
 
   <section class="card challenge" aria-labelledby="chTitle">
     <div class="zone-head"><h2 id="chTitle">挑戰賽</h2><span id="myBest">我的最佳 0</span></div>
-    <p class="muted">連打模式：大樓一次亮 2～5 棟，要在燈熄前全部打掉；一組沒打完扣一條命，5 條命用完出局。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
+    <p class="muted">連打模式：大樓一組 3～6 棟接連亮起，每棟亮不到 1 秒；一組沒打完扣一條命，5 條命用完出局。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
     <ol class="board" id="board"><li class="empty">讀取排行榜…</li></ol>
     <button id="challengeBtn">開始挑戰</button>
   </section>
@@ -376,19 +376,20 @@ function pickSlot(info, occupied, last, rnd = Math.random) {
 }
 function scoreFor(combo) { return Math.round(100 * (1 + Math.min(4, Math.floor(combo / 5)) * 0.5)); }
 
-// ── 挑戰賽（連打模式）：60 秒、一次亮好幾棟，要在燈熄前全部打掉。數字要跟 worker/src/rules.js 一致 ──
-// 每 15 秒加一棟：2 → 3 → 4 → 5 棟同時亮。最後一段 5 棟只有 1.4 秒，扣掉反應時間每拳不到 0.25 秒，幾乎不可能全清。
-// 每組亮燈時間＋休息時間固定，所以總靶數是固定的（114 個），滿分就是全部打中。
+// ── 挑戰賽（連打模式）：60 秒、大樓一組一組接連亮起，每棟亮一下就熄。數字要跟 worker/src/rules.js 一致 ──
+// 一組裡的大樓每隔 stagger 毫秒亮一棟（接連出現），每棟只亮 life 毫秒；每 15 秒一組多一棟：3 → 4 → 5 → 6。
+// 出靶表固定（不管打得快慢），總靶數固定，滿分就是全部打中。總數要 ≤ 伺服器 MAX_HITS。
 const CHALLENGE = {
   duration: 60000, lives: 5,
   radius: 0.32,                    // 靶半徑（肩寬），冒險模式是 TH.RADIUS 0.4
   first: 600,                      // 第一組出現的時間（毫秒）
-  gap: 500,                        // 一組燈熄後，下一組出現前的休息
-  phases: [                        // at：從第幾毫秒開始；n：一次亮幾棟；life：這組亮多久
-    { at: 0, n: 2, life: 1200 },
-    { at: 15000, n: 3, life: 1350 },
-    { at: 30000, n: 4, life: 1400 },
-    { at: 45000, n: 5, life: 1400 },
+  stagger: 130,                    // 同一組裡，每隔多久亮下一棟
+  gap: 250,                        // 一組最後一棟熄掉後，下一組出現前的休息
+  phases: [                        // at：從第幾毫秒開始；n：一組幾棟；life：每棟亮多久
+    { at: 0, n: 3, life: 900 },
+    { at: 15000, n: 4, life: 850 },
+    { at: 30000, n: 5, life: 800 },
+    { at: 45000, n: 6, life: 750 },
   ],
 };
 const COUNTRIES = {
@@ -405,8 +406,12 @@ function challengePhase(clock) { let ph = CHALLENGE.phases[0]; for (const x of C
 // 整場的出靶表：每組什麼時候出現、亮幾棟、亮多久（固定，不管打得快慢）
 function challengeWaves() {
   const out = [];
-  for (let t = CHALLENGE.first; t < CHALLENGE.duration;) { const ph = challengePhase(t); out.push({ at: t, n: ph.n, life: ph.life }); t += ph.life + CHALLENGE.gap; }
+  for (let t = CHALLENGE.first; t < CHALLENGE.duration;) { const ph = challengePhase(t); out.push({ at: t, n: ph.n, life: ph.life }); t += (ph.n - 1) * CHALLENGE.stagger + ph.life + CHALLENGE.gap; }
   return out;
+}
+// 攤平成每一棟的出現時間：{ at, life, wave }
+function challengeSpawns() {
+  return challengeWaves().flatMap((w, i) => Array.from({ length: w.n }, (_, k) => ({ at: w.at + k * CHALLENGE.stagger, life: w.life, wave: i + 1 }))).filter(e => e.at < CHALLENGE.duration);
 }
 // 分數能不能擠進前 10 名
 function qualifies(score, top) { return score > 0 && (top.length < 10 || score > (Number(top[top.length - 1].score) || 0)); }
@@ -581,9 +586,9 @@ function openPrep(i) {
   prepLevel = i;
   if (i === 'C') {
     $('#prepTitle').textContent = '挑戰賽';
-    $('#prepText').textContent = '連打模式：大樓會一次亮好幾棟，燈熄前全部打掉。越後面亮越多棟，全部清光幾乎不可能，拆越多越好。';
+    $('#prepText').textContent = '連打模式：大樓會一棟接一棟快速亮起，要一直出拳。越後面一組越多棟、亮得越短，全部清光幾乎不可能，拆越多越好。';
     $('#prepFacts').replaceChildren(
-      el('li', '', `大樓一次亮好幾棟，要在燈熄前全部打掉；每 15 秒多一棟，從 ${CHALLENGE.phases[0].n} 棟到 ${CHALLENGE.phases.at(-1).n} 棟`),
+      el('li', '', `大樓一組一組接連亮起，每棟亮不到 1 秒就熄；每 15 秒一組多一棟，從 ${CHALLENGE.phases[0].n} 棟到 ${CHALLENGE.phases.at(-1).n} 棟`),
       el('li', '', `有 ${CHALLENGE.lives} 條命：一組沒打完就扣一條，命用完提早結束`),
       el('li', '', '打中 1 下 100 分，連擊 5 下起每下加成，最高 300 分'),
       el('li', '', st.cBest ? `你的最佳：${st.cBest} 分` : '打完可以看看能不能擠進全球前 10 名'),
@@ -635,7 +640,7 @@ function getView() { const g = $('#game'), v = $('#video'); return { W: g.client
 async function startLevel(i) {
   const info = i === 'C' ? challengeInfo() : levelInfo(i);
   Object.assign(G, { active: true, info, phase: 'frame', bodySince: 0, lostSince: 0, clock: 0, lastNow: 0, spawned: 0, hits: 0, wrong: 0, combo: 0, maxCombo: 0, score: 0,
-    targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, lives: info.lives || 0, outOfLives: false, waves: info.challenge ? challengeWaves() : [], waveIdx: 0, penalized: new Set(), towers: {}, bossT: null, razed: 0, collapsing: new Set() });
+    targets: [], nextSpawn: 600, lastSlot: null, hands: makeHands(), f: null, nextId: 1, msgUntil: 0, autoGuardUntil: 0, lives: info.lives || 0, outOfLives: false, waves: info.challenge ? challengeSpawns() : [], waveIdx: 0, penalized: new Set(), towers: {}, bossT: null, razed: 0, collapsing: new Set() });
   $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren(); $('#layer').classList.remove('paused');
   $('#game').classList.remove('playing'); $('#game').classList.add('show');
   $('#bossBox').hidden = !info.boss; $('#bossName').textContent = info.boss ? `BOSS・${ZONES[info.zone].boss}` : ''; $('#bossBar').style.width = '100%';
@@ -748,8 +753,7 @@ function step(lm, now) {
     if ($('#hint').textContent !== h) $('#hint').textContent = h;
   }
   if (I.challenge) {
-    const w = G.waves[G.waveIdx];
-    if (w && G.clock >= w.at) { G.waveIdx++; for (let k = 0; k < w.n; k++) spawn(hands, w.life, G.waveIdx); }
+    while (G.waves[G.waveIdx] && G.clock >= G.waves[G.waveIdx].at) { const e = G.waves[G.waveIdx++]; spawn(hands, e.life, e.wave); }
   } else if (G.spawned < I.targets && G.targets.length < I.maxOn && G.clock >= G.nextSpawn) spawn(hands);
   if (G.msgUntil && now > G.msgUntil) { G.msgUntil = 0; setMsg(''); }
   if ((I.challenge ? G.clock >= I.duration : G.spawned >= I.targets) && !G.targets.length) {
