@@ -51,6 +51,8 @@ button.small{min-height:40px;font-size:15px;padding:0 var(--space-4)}
 button:disabled{background:var(--surface-mist);color:var(--ink-muted);border:0;box-shadow:none;cursor:not-allowed;transform:none}
 .wrap{width:min(560px,100%);margin:auto;padding:var(--space-3) var(--space-4) 60px}
 header.top{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);flex-wrap:wrap}
+.menu-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ink-muted);text-decoration:none;font-weight:700;font-size:15px;opacity:.8}
+.menu-link:hover,.menu-link:focus-visible{opacity:1;text-decoration:underline}
 .brand{font-family:var(--font-display);font-size:28px;white-space:nowrap;display:flex;align-items:center;gap:var(--space-2)}
 .brand span{color:var(--accent)}
 .pills{display:flex;gap:6px}
@@ -178,6 +180,13 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:var
 .result-grid div{background:var(--surface-mist);border-radius:var(--radius-md);padding:var(--space-2)}
 .result-grid b{display:block;font-family:var(--font-display);font-size:22px;font-weight:400}
 .result-grid small{color:var(--ink-muted);font-size:12px}
+.wave{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);margin-top:var(--space-3)}
+.wave p{grid-column:1/-1;margin:0;font-size:14px}
+.wv{--p:0;position:relative;overflow:hidden;border-radius:var(--radius-md);border:2px solid var(--line);padding:var(--space-3) var(--space-2);display:grid;gap:2px}
+.wv::before{content:'';position:absolute;inset:0;background:var(--accent);opacity:.35;transform-origin:left;transform:scaleX(var(--p))}
+.wv.on{border-color:var(--accent)}
+.wv b{position:relative;font-family:var(--font-display);font-size:20px}
+.wv span{position:relative;font-size:22px;font-weight:700}
 .actions{display:grid;gap:var(--space-3);margin-top:var(--space-4)}
 details.card summary{font-family:var(--font-display);font-size:18px;cursor:pointer}
 table{width:100%;border-collapse:collapse;font-size:14px;margin-top:var(--space-2)}
@@ -209,6 +218,7 @@ td.st{color:var(--accent);white-space:nowrap}
 </head>
 <body>
 <main class="wrap">
+  <a class="menu-link" href="https://www.adventurehotairballoon.com/%E9%A6%96%E9%A0%81/%E5%86%92%E9%9A%AA%E9%81%8A%E6%88%B2/">← 冒險遊戲選單</a>
   <header class="top">
     <h1 class="brand">
       <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10V7a4 4 0 0 1 4-4h3a5 5 0 0 1 5 5v5a6 6 0 0 1-6 6h-2a5 5 0 0 1-5-5v-1" fill="var(--accent)" stroke="var(--ink)"/><path d="M7 10h6a2 2 0 0 1 0 4H8" stroke="var(--ink)"/><path d="M9 21h6" stroke="var(--ink)"/></svg>
@@ -219,7 +229,7 @@ td.st{color:var(--accent);white-space:nowrap}
 
   <section class="card challenge" aria-labelledby="chTitle">
     <div class="zone-head"><h2 id="chTitle">挑戰賽</h2><span id="myBest">我的最佳 0</span></div>
-    <p class="muted">連打模式：大樓一組 3～6 棟接連亮起，每棟亮不到 1 秒；一組沒打完扣一條命，5 條命用完出局。拆越多、連擊越長分數越高，打進全球前 10 名可以留下名字和國家。</p>
+    <p class="muted">連打模式：大樓一組 4～7 棟接連亮起，每棟亮不到 1 秒；一組沒打完扣一條命，5 條命用完出局。撐完 60 秒，每剩一條命加 2000 分。打進全球前 10 名可以留下名字和國家。</p>
     <ol class="board" id="board"><li class="empty">讀取排行榜…</li></ol>
     <button id="challengeBtn">開始挑戰</button>
   </section>
@@ -279,6 +289,11 @@ td.st{color:var(--accent);white-space:nowrap}
     <div><b id="rScore">0</b><small>分數</small></div>
   </div>
   <p class="muted" id="resultText"></p>
+  <div class="wave" id="wave" hidden aria-live="polite">
+    <div class="wv" id="waveL"><b>✋ 舉左手</b><span>回到地圖</span></div>
+    <div class="wv" id="waveR"><b>舉右手 ✋</b><span>再來一次</span></div>
+    <p class="muted">站著不用過來：把手舉過頭頂撐 1 秒</p>
+  </div>
   <form class="submit" id="submitForm" hidden>
     <p class="submit-title">打進前 10 名！留下你的名字</p>
     <label>名字（最多 12 個字）<input id="nameInput" maxlength="24" autocomplete="nickname" enterkeyhint="send"></label>
@@ -383,15 +398,17 @@ const CHALLENGE = {
   duration: 60000, lives: 5,
   radius: 0.32,                    // 靶半徑（肩寬），冒險模式是 TH.RADIUS 0.4
   first: 600,                      // 第一組出現的時間（毫秒）
-  stagger: 130,                    // 同一組裡，每隔多久亮下一棟
-  gap: 250,                        // 一組最後一棟熄掉後，下一組出現前的休息
+  stagger: 120,                    // 同一組裡，每隔多久亮下一棟
+  gap: 200,                        // 一組最後一棟熄掉後，下一組出現前的休息
   phases: [                        // at：從第幾毫秒開始；n：一組幾棟；life：每棟亮多久
-    { at: 0, n: 3, life: 900 },
-    { at: 15000, n: 4, life: 850 },
-    { at: 30000, n: 5, life: 800 },
-    { at: 45000, n: 6, life: 750 },
+    { at: 0, n: 4, life: 850 },
+    { at: 15000, n: 5, life: 800 },
+    { at: 30000, n: 6, life: 750 },
+    { at: 45000, n: 7, life: 700 },
   ],
+  lifeBonus: 2000,                 // 撐完 60 秒，每剩一條命加的分數（伺服器 LIFE_BONUS 要一樣）
 };
+function lifeBonus(lives) { return Math.max(0, Math.min(CHALLENGE.lives, lives | 0)) * CHALLENGE.lifeBonus; }
 const COUNTRIES = {
   TW: '台灣', JP: '日本', KR: '韓國', HK: '香港', MO: '澳門', CN: '中國', SG: '新加坡', MY: '馬來西亞', TH: '泰國', VN: '越南',
   PH: '菲律賓', ID: '印尼', IN: '印度', AU: '澳洲', NZ: '紐西蘭', US: '美國', CA: '加拿大', MX: '墨西哥', BR: '巴西', AR: '阿根廷',
@@ -589,7 +606,7 @@ function openPrep(i) {
     $('#prepText').textContent = '連打模式：大樓會一棟接一棟快速亮起，要一直出拳。越後面一組越多棟、亮得越短，全部清光幾乎不可能，拆越多越好。';
     $('#prepFacts').replaceChildren(
       el('li', '', `大樓一組一組接連亮起，每棟亮不到 1 秒就熄；每 15 秒一組多一棟，從 ${CHALLENGE.phases[0].n} 棟到 ${CHALLENGE.phases.at(-1).n} 棟`),
-      el('li', '', `有 ${CHALLENGE.lives} 條命：一組沒打完就扣一條，命用完提早結束`),
+      el('li', '', `有 ${CHALLENGE.lives} 條命：一組沒打完就扣一條，命用完提早結束；撐完 60 秒，每剩一條命加 ${CHALLENGE.lifeBonus} 分`),
       el('li', '', '打中 1 下 100 分，連擊 5 下起每下加成，最高 300 分'),
       el('li', '', st.cBest ? `你的最佳：${st.cBest} 分` : '打完可以看看能不能擠進全球前 10 名'),
     );
@@ -651,15 +668,15 @@ async function startLevel(i) {
   setBig(''); setMsg('');
   beep(520, 0.05);
   try {
-    if (!DEBUG) {
+    stopWatch();
+    if (!DEBUG && !G.stream) {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error('NO_CAMERA');
       setBusy(true, '開啟鏡頭…');
       // 省電：姿勢模型本來就會把畫面縮成 256×256 來看，鏡頭開 640×480、每秒 30 張就夠，開 720p／60 張只會讓手機變熱
       G.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30, max: 30 } } });
       const v = $('#video'); v.srcObject = G.stream; await v.play();
-      setBusy(true, '載入姿勢模型…');
-      G.detector = await getDetector();
     }
+    if (!DEBUG) { setBusy(true, '載入姿勢模型…'); G.detector = await getDetector(); }
     setBusy(false);
     if (!G.active) return;
     setMsg('請退後，讓頭到腰都入鏡');
@@ -672,25 +689,64 @@ async function startLevel(i) {
     showResult({ title: '沒辦法開始', text: msg });
   }
 }
-function stopGame() {
+// keepCam：正常打完時先不關鏡頭，結果畫面可以舉手選「再來一次／回地圖」，不用走回手機
+function stopGame(keepCam = false) {
   G.active = false; G.phase = 'idle';
   clearTimeout(G.loopId); cancelAnimationFrame(G.loopId);
   timers.splice(0).forEach(clearTimeout);
-  if (G.stream) { G.stream.getTracks().forEach(t => t.stop()); G.stream = null; }
-  const v = $('#video'); v.pause(); v.srcObject = null;
+  if (keepCam && (G.stream || DEBUG)) startWatch(); else stopCam();
   $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren();
   $$('.dot').forEach(d => d.classList.remove('on'));
   $('#game').classList.remove('show');
 }
 $('#quitBtn').onclick = () => { if (confirm('要結束這一關嗎？這次的成績不會保存。')) stopGame(); };
+function stopCam() {
+  stopWatch();
+  if (G.stream) { G.stream.getTracks().forEach(t => t.stop()); G.stream = null; }
+  const v = $('#video'); v.pause(); v.srcObject = null;
+}
 
-function loop() {
-  if (!G.active) return;
+// ── 結果畫面：舉手選擇 ──
+const WAVE = { hold: 1000, ignore: 1200, timeout: 90000 };   // 舉住 1 秒觸發；剛結束 1.2 秒內不算；90 秒沒動作就關鏡頭省電
+function startWatch() {
+  G.watch = { since: performance.now(), side: null, from: 0 };
+  $('#wave').hidden = false; waveFill('L', 0); waveFill('R', 0);
+  loop();
+}
+function stopWatch() {
+  if (!G.watch) return;
+  G.watch = null; G.loopGen = (G.loopGen || 0) + 1; clearTimeout(G.loopId); cancelAnimationFrame(G.loopId);
+  $('#wave').hidden = true;
+}
+function waveFill(side, p) { $(`#wave${side}`).style.setProperty('--p', p.toFixed(3)); $(`#wave${side}`).classList.toggle('on', p > 0); }
+function raised(lm, wrist, elbow) {
+  const w = lm[wrist], e = lm[elbow], n = lm[0];
+  return !!(w && n && (w.visibility ?? 1) > 0.5 && w.y < n.y && (!e || w.y < e.y));
+}
+function watchStep(lm, now) {
+  const W = G.watch;
+  if (now - W.since > WAVE.timeout) { stopCam(); return; }
+  if (now - W.since < WAVE.ignore || !lm || !lm.length) { W.side = null; waveFill('L', 0); waveFill('R', 0); return; }
+  // 鏡頭畫面左右對調顯示：舉左手對應左邊的選項
+  const L = raised(lm, 15, 13), R = raised(lm, 16, 14), side = L === R ? null : L ? 'L' : 'R';
+  if (side !== W.side) { W.side = side; W.from = now; }
+  const p = side ? Math.min(1, (now - W.from) / WAVE.hold) : 0;
+  waveFill('L', side === 'L' ? p : 0); waveFill('R', side === 'R' ? p : 0);
+  if (p >= 1) { beep(950, 0.08); navigator.vibrate?.(60); (side === 'L' ? $('#resultClose') : waveMain()).click(); }
+}
+function waveMain() { return !$('#resultNext').hidden ? $('#resultNext') : $('#resultRetry'); }
+
+// gen：每次重新開始都換一個編號，舊的鏡頭回呼（沿用鏡頭時還會再叫一次）看到編號不同就停，避免兩個迴圈同時跑
+function loop(gen) {
+  if (gen === undefined) gen = G.loopGen = (G.loopGen || 0) + 1;
+  else if (gen !== G.loopGen) return;
+  if (!G.active && !G.watch) return;
   const now = performance.now(), lm = readPose(now);
-  if (lm) step(lm, now);
+  if (G.watch) { if (lm) watchStep(lm, now); if (!G.watch) return; }
+  else if (lm) step(lm, now);
   G.lastNow = now;
-  if (DEBUG) G.loopId = setTimeout(loop, 33);
-  else { const v = $('#video'); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => loop()); else G.loopId = requestAnimationFrame(loop); }
+  if (DEBUG) G.loopId = setTimeout(() => loop(gen), 33);
+  else { const v = $('#video'); if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => loop(gen)); else G.loopId = requestAnimationFrame(() => loop(gen)); }
 }
 let lastVideoTime = -1;
 const DETECT_GAP = 25;   // 毫秒：姿勢偵測最多每秒約 40 次（30 張的鏡頭有抖動，留一點餘裕才不會漏張）
@@ -907,7 +963,7 @@ function onMiss(t) {
 function finishLevel() {
   if (G.info.challenge) return finishChallenge();
   const i = G.info.index, r = { hits: G.hits, total: G.info.targets, score: G.score, maxCombo: G.maxCombo };
-  stopGame();
+  stopGame(true);
   const res = recordPlay(st, i, r, today());
   save(); render();
   if (res.stars) cheer(); else beep(220, 0.3);
@@ -931,11 +987,13 @@ function showResult({ level = null, stars = null, r = null, xp = 0, title, text 
   $('#resultText').textContent = text || '';
   $('#resultRetry').hidden = level === null;
   $('#resultNext').hidden = level === null || level === 'C' || !stars || level + 1 >= LEVEL_COUNT;
+  $('#waveR span').textContent = $('#resultNext').hidden ? '再來一次' : '下一關';
   $('#result').classList.add('show');
 }
-$('#resultClose').onclick = () => $('#result').classList.remove('show');
+$('#resultClose').onclick = () => { stopCam(); $('#result').classList.remove('show'); };
 $('#resultRetry').onclick = () => { $('#result').classList.remove('show'); startLevel(resultLevel); };
-$('#resultNext').onclick = () => { $('#result').classList.remove('show'); openPrep(resultLevel + 1); };
+// 舉手選下一關就直接開打（人在遠處，不再停在說明頁）
+$('#resultNext').onclick = () => { const w = !!G.watch; $('#result').classList.remove('show'); if (w) startLevel(resultLevel + 1); else { stopCam(); openPrep(resultLevel + 1); } };
 
 // ── 挑戰賽結束與排行榜 ──
 let board = [], boardNote = '讀取排行榜…', pendingEntry = null;
@@ -961,21 +1019,22 @@ function renderBoard(meIdx = -1) {
   }));
 }
 function finishChallenge() {
-  const r = { hits: G.hits, total: G.spawned, score: G.score, maxCombo: G.maxCombo }, razed = G.razed;
-  stopGame();
+  const lives = G.outOfLives ? 0 : G.lives, bonus = lifeBonus(lives);
+  const r = { hits: G.hits, total: G.spawned, score: G.score + bonus, maxCombo: G.maxCombo, lives }, razed = G.razed;
+  stopGame(true);
   const res = recordChallenge(st, r, razed, today()), best = res.best;
   save(); render();
   if (r.hits) cheer(); else beep(220, 0.3);
   const secs = Math.round(Math.min(G.clock, G.info.duration) / 1000);
   const note = res.logged ? (res.xp ? ' 已記進運動紀錄。' : ' 已記進運動紀錄（今天的挑戰 XP 已經拿過了）。') : '';
-  showResult({ level: 'C', r, xp: res.xp, title: best && r.hits ? '刷新個人紀錄！' : G.outOfLives ? '出局！' : '挑戰結束', text: (G.outOfLives ? `撐了 ${secs} 秒，拆掉 ${razed} 棟大樓。` : `60 秒拆掉 ${razed} 棟大樓，還剩 ${G.lives} 條命。`) + note });
+  showResult({ level: 'C', r, xp: res.xp, title: best && r.hits ? '刷新個人紀錄！' : G.outOfLives ? '出局！' : '挑戰結束', text: (G.outOfLives ? `撐了 ${secs} 秒，拆掉 ${razed} 棟大樓。` : `60 秒拆掉 ${razed} 棟大樓，還剩 ${lives} 條命` + (bonus ? `，加 ${bonus} 分。` : '。')) + note });
   loadBoard().then(() => offerSubmit(r));
 }
 function offerSubmit(r) {
   if (!r.hits || !$('#result').classList.contains('show') || resultLevel !== 'C') return;
   if (!boardURL()) { if (DEBUG) $('#resultText').textContent += '（測試模式不會送出成績）'; return; }
   if (!qualifies(r.score, board)) { $('#resultText').textContent += ' 這次沒擠進前 10 名，再接再厲！'; return; }
-  pendingEntry = { score: r.score, hits: r.hits, total: r.total };
+  pendingEntry = { score: r.score, hits: r.hits, total: r.total, lives: r.lives || 0 };
   $('#nameInput').value = st.player?.name || '';
   $('#countrySelect').value = st.player?.country || 'TW';
   $('#submitMsg').textContent = '名字會公開顯示在排行榜上，請不要填真實全名或個人資料。';
@@ -983,6 +1042,7 @@ function offerSubmit(r) {
   $('#submitForm').hidden = false;
 }
 const SUBMIT_ERR = { bad_name: '這個名字不能用，換一個試試。', too_fast: '送太快了，等幾秒再試。', day_limit: '今天送出太多次了，明天再來。', bad_country: '請選擇國家。', bad_score: '這筆成績無法登記。', origin: '這個網址不能送出成績。' };
+$('#nameInput').addEventListener('focus', stopCam);
 $('#submitForm').onsubmit = async e => {
   e.preventDefault();
   if (!pendingEntry) return;
@@ -1004,7 +1064,7 @@ $('#submitForm').onsubmit = async e => {
 };
 
 // 離開頁面時關鏡頭
-document.addEventListener('visibilitychange', () => { if (document.hidden && G.active && !DEBUG) { stopGame(); showResult({ title: '已暫停', text: '離開畫面時會自動關閉鏡頭，這一關要重新開始。' }); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.watch && !DEBUG) stopCam(); if (document.hidden && G.active && !DEBUG) { stopGame(); showResult({ title: '已暫停', text: '離開畫面時會自動關閉鏡頭，這一關要重新開始。' }); } });
 
 // ── 測試模式：不開鏡頭，用合成姿勢自動出拳 ──
 function debugPose(now) {
