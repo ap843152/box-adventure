@@ -84,6 +84,8 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:var
 /* 底部面板 */
 .sheet{position:fixed;inset:0;z-index:30;background:#021820cc;display:none;align-items:flex-end;justify-content:center}
 .sheet.show{display:flex}
+.sheet.ingame{z-index:50;background:#0218208c;align-items:center}
+.sheet.ingame .sheet-box{border-radius:var(--radius-lg);margin:0 var(--space-3);max-height:90vh;border:1px solid var(--line)}
 .sheet-box{background:var(--surface-raised);width:min(560px,100%);border-radius:var(--radius-lg) var(--radius-lg) 0 0;padding:var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;border-top:1px solid var(--line)}
 .sheet-box h2{font-size:24px;line-height:32px;margin-bottom:var(--space-2)}
 .facts{list-style:none;padding:0;margin:var(--space-3) 0;display:grid;gap:var(--space-2)}
@@ -694,16 +696,18 @@ function stopGame(keepCam = false) {
   G.active = false; G.phase = 'idle';
   clearTimeout(G.loopId); cancelAnimationFrame(G.loopId);
   timers.splice(0).forEach(clearTimeout);
-  if (keepCam && (G.stream || DEBUG)) startWatch(); else stopCam();
-  $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren();
   $$('.dot').forEach(d => d.classList.remove('on'));
-  $('#game').classList.remove('show');
+  // 正常打完：留在遊戲畫面（鏡頭畫面浮回來），結果直接疊在上面，舉手選要不要繼續
+  if (keepCam && (G.stream || DEBUG)) { $('#layer').replaceChildren(); $('#game').classList.remove('playing'); startWatch(); return; }
+  stopCam();
 }
 $('#quitBtn').onclick = () => { if (confirm('要結束這一關嗎？這次的成績不會保存。')) stopGame(); };
 function stopCam() {
   stopWatch();
   if (G.stream) { G.stream.getTracks().forEach(t => t.stop()); G.stream = null; }
   const v = $('#video'); v.pause(); v.srcObject = null;
+  $('#layer').replaceChildren(); $('#city').replaceChildren(); $('#fx').replaceChildren();
+  $('#game').classList.remove('show'); $('#result').classList.remove('ingame');
 }
 
 // ── 結果畫面：舉手選擇 ──
@@ -988,6 +992,7 @@ function showResult({ level = null, stars = null, r = null, xp = 0, title, text 
   $('#resultRetry').hidden = level === null;
   $('#resultNext').hidden = level === null || level === 'C' || !stars || level + 1 >= LEVEL_COUNT;
   $('#waveR span').textContent = $('#resultNext').hidden ? '再來一次' : '下一關';
+  $('#result').classList.toggle('ingame', !!G.watch);
   $('#result').classList.add('show');
 }
 $('#resultClose').onclick = () => { stopCam(); $('#result').classList.remove('show'); };
