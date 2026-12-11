@@ -67,6 +67,23 @@ header.top{display:flex;align-items:center;justify-content:space-between;gap:var
 .muted{color:var(--ink-muted);font-size:14px;line-height:1.6;margin:0}
 /* 關卡地圖 */
 .zone{margin-top:var(--space-6)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
+.cal-head h2{margin:0;text-align:center;flex:1;font-size:20px}
+.cal-head button{min-width:48px;min-height:44px;font-size:22px;padding:0 var(--space-3)}
+.cal-head button:disabled{opacity:.35}
+.cal-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-2);margin:var(--space-3) 0}
+.cal-stats div{background:var(--surface-mist);border-radius:var(--radius-md);padding:var(--space-2) 4px;text-align:center}
+.cal-stats b{display:block;font-family:var(--font-display);font-size:26px;color:var(--accent)}
+.cal-stats small{font-size:12px;color:var(--ink-muted);font-weight:700}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-grid span{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:14px;font-weight:700}
+.cal-grid .wd{aspect-ratio:auto;font-size:12px;color:var(--ink-muted)}
+.cal-grid .done{background:var(--accent);color:var(--surface)}
+.cal-grid .today{box-shadow:inset 0 0 0 3px var(--ink)}
+.cal-grid .future{opacity:.35}
+.cal-legend{font-size:12px;color:var(--ink-muted);margin:var(--space-2) 0 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.lg{display:inline-block;width:14px;height:14px;border-radius:50%;margin-left:6px}
+.lg.done{background:var(--accent)}.lg.today{box-shadow:inset 0 0 0 3px var(--ink)}
 .zone-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2)}
 .zone-head h2{font-size:22px}
 .zone-head span{font-size:14px;color:var(--ink-muted);white-space:nowrap}
@@ -236,6 +253,13 @@ td.st{color:var(--accent);white-space:nowrap}
     <button id="challengeBtn">開始挑戰</button>
   </section>
 
+  <section class="card cal" aria-labelledby="calTitle">
+    <div class="cal-head"><button class="secondary small" id="calPrev" aria-label="上個月">‹</button><h2 id="calTitle">運動日曆</h2><button class="secondary small" id="calNext" aria-label="下個月">›</button></div>
+    <div class="cal-stats"><div><b id="calStreak">0</b><small>目前連續天數</small></div><div><b id="calBest">0</b><small>最長連續</small></div><div><b id="calMonthN">0</b><small>這個月運動天數</small></div></div>
+    <div class="cal-grid" id="calGrid"></div>
+    <p class="cal-legend"><span class="lg done"></span>有打拳　<span class="lg today"></span>今天</p>
+  </section>
+
   <div id="map"></div>
 
   <div class="card"><h2>怎麼玩</h2>
@@ -355,7 +379,37 @@ function levelInfo(i) {
   };
 }
 function starsFor(hits, total) { const r = total ? hits / total : 0; return r >= STAR_RATE[2] ? 3 : r >= STAR_RATE[1] ? 2 : r >= STAR_RATE[0] ? 1 : 0; }
-function freshState() { return { v: 1, xp: 0, stars: [], best: [], history: [], plays: 0, cBest: 0, cDay: '' }; }
+function freshState() { return { v: 1, xp: 0, stars: [], best: [], history: [], plays: 0, cBest: 0, cDay: '', days: [] }; }
+
+// ── 運動日曆：有打過的日期（不重複、照順序，留最近 400 天） ──
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function calDayNum(s) { const [y, m, d] = s.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); }
+function calFromDayNum(n) { return new Date(n * 864e5).toISOString().slice(0, 10); }
+function markDay(st, date) { st.days = [...new Set([...(st.days || []), date])].filter(d => DATE_RE.test(d)).sort().slice(-400); }
+// 舊紀錄沒有 days：從最近紀錄補回來
+function migrateDays(x) {
+  if (Array.isArray(x.days)) return [...new Set(x.days.filter(d => typeof d === 'string' && DATE_RE.test(d)))].sort();
+  return [...new Set((Array.isArray(x.history) ? x.history : []).map(h => h && h.date).filter(d => typeof d === 'string' && DATE_RE.test(d)))].sort();
+}
+// 目前連續：今天還沒打也不算斷，從昨天往回數
+function calStreak(days, today) {
+  const set = new Set(days); let n = calDayNum(today), c = 0;
+  if (!set.has(today)) n--;
+  while (set.has(calFromDayNum(n))) { c++; n--; }
+  return c;
+}
+function calBest(days) {
+  let best = 0, run = 0, prev = null;
+  for (const d of [...new Set(days)].sort()) { const n = calDayNum(d); run = prev !== null && n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; }
+  return best;
+}
+// 某年某月（m：1～12）的格子，週一開頭；前面空白補 null
+function calMonth(y, m) {
+  const first = calDayNum(`${y}-${String(m).padStart(2, '0')}-01`), dow = (new Date(first * 864e5).getUTCDay() + 6) % 7;
+  const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [...Array(dow).fill(null), ...Array.from({ length: len }, (_, i) => calFromDayNum(first + i))];
+}
+function monthCount(days, y, m) { const pre = `${y}-${String(m).padStart(2, '0')}-`; return days.filter(d => d.startsWith(pre)).length; }
 // 可以玩的關卡數：拿到星星的關卡＋下一關
 function unlockedCount(st) { let n = 0; while (n < LEVEL_COUNT && (st.stars[n] || 0) > 0) n++; return Math.min(LEVEL_COUNT, n + 1); }
 function totalStars(st) { return st.stars.reduce((a, b) => a + (b || 0), 0); }
@@ -367,6 +421,7 @@ function recordPlay(st, i, r, date) {
   st.stars[i] = Math.max(before, stars);
   st.best[i] = Math.max(st.best[i] || 0, r.score);
   st.xp += xp; st.plays++;
+  markDay(st, date);
   st.history.unshift({ date, level: i, stars, xp });
   st.history = st.history.slice(0, 20);
   return { stars, newStars, xp, firstClear };
@@ -381,6 +436,7 @@ function recordChallenge(st, r, razed, date) {
   if (!r.hits) return { xp: 0, best, logged: false, xpToday: st.cDay === date };
   const xp = st.cDay === date ? 0 : challengeXp(r.hits);
   if (xp) { st.xp += xp; st.cDay = date; }
+  markDay(st, date);
   st.history.unshift({ date, level: 'C', razed, score: r.score, xp });
   st.history = st.history.slice(0, 20);
   return { xp, best, logged: true, xpToday: !xp };
@@ -513,7 +569,7 @@ function load() {
     const x = JSON.parse(raw); if (!x || typeof x !== 'object') return;
     const nums = a => Array.isArray(a) ? a.slice(0, LEVEL_COUNT).map(n => Math.max(0, Math.floor(Number(n) || 0))) : [];
     st = { ...freshState(), xp: Math.max(0, Number(x.xp) || 0), plays: Number(x.plays) || 0, stars: nums(x.stars).map(n => Math.min(3, n)), best: nums(x.best),
-      history: Array.isArray(x.history) ? x.history.filter(h => h && typeof h === 'object').slice(0, 20) : [],
+      history: Array.isArray(x.history) ? x.history.filter(h => h && typeof h === 'object').slice(0, 20) : [], days: migrateDays(x),
       cBest: Math.max(0, Math.floor(Number(x.cBest) || 0)), cDay: typeof x.cDay === 'string' ? x.cDay.slice(0, 10) : '',
       player: x.player && typeof x.player === 'object' ? { name: typeof x.player.name === 'string' ? [...x.player.name].slice(0, 12).join('') : '', country: Object.hasOwn(COUNTRIES, x.player.country) ? x.player.country : 'TW' } : null };
   } catch (e) { console.warn('讀取紀錄失敗', e); }
@@ -573,8 +629,31 @@ function render() {
   if (!rows.length) { const tr = el('tr'); tr.append(el('td', '', '還沒有紀錄，打第一關吧！')); rows.push(tr); }
   $('#history').replaceChildren(...rows);
   $('#myBest').textContent = `我的最佳 ${st.cBest || 0}`;
+  renderCal();
   if (DEBUG) $('#debugBox').classList.add('show');
 }
+// 日曆：預設顯示這個月，可以往前翻
+let calView = null;
+function renderCal() {
+  const t = today(), [ty, tm] = t.split('-').map(Number);
+  if (!calView) calView = { y: ty, m: tm };
+  const { y, m } = calView, days = st.days || [], set = new Set(days);
+  $('#calTitle').textContent = `運動日曆　${y}/${m}`;
+  $('#calStreak').textContent = String(calStreak(days, t)); $('#calBest').textContent = String(calBest(days));
+  $('#calMonthN').textContent = String(monthCount(days, y, m));
+  $('#calNext').disabled = y > ty || (y === ty && m >= tm);
+  const cells = ['一', '二', '三', '四', '五', '六', '日'].map(w => el('span', 'wd', w));
+  for (const d of calMonth(y, m)) {
+    if (!d) { cells.push(el('span')); continue; }
+    const c = el('span', [set.has(d) ? 'done' : '', d === t ? 'today' : '', d > t ? 'future' : ''].filter(Boolean).join(' '), String(Number(d.slice(8))));
+    c.setAttribute('aria-label', `${Number(d.slice(8))} 日${set.has(d) ? '，有打拳' : ''}`);
+    cells.push(c);
+  }
+  $('#calGrid').replaceChildren(...cells);
+}
+function calMove(n) { const v = calView.y * 12 + calView.m - 1 + n; calView = { y: Math.floor(v / 12), m: v % 12 + 1 }; renderCal(); }
+$('#calPrev').onclick = () => calMove(-1);
+$('#calNext').onclick = () => calMove(1);
 function renderMap() {
   const open = unlockedCount(st), frag = document.createDocumentFragment();
   ZONES.forEach((z, zi) => {
